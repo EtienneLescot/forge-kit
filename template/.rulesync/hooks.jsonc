@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "hooks": {
+    // Note l'identifiant de session, le modèle et l'humain : ils partent dans les trailers des commits.
+    "sessionStart": [{ "command": "node ./node_modules/forge-kit/bin/forge.mjs session" }]
+  }
+}

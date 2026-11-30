@@ -1,0 +1,23 @@
+# La mise en ligne à chaque fusion sur main, puis la mesure du changement.
+name: forge-deploiement
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  deploiement:
+    uses: EtienneLescot/forge-kit/.github/workflows/deploiement.yml@KIT_REF
+    with:
+      kit-ref: KIT_REF
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write
+    secrets:
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      SCW_APP_SECRET_KEY: ${{ secrets.SCW_APP_SECRET_KEY }}

@@ -1,0 +1,52 @@
+# Le dossier de preuves, publié en commentaire de la PR : le changement, la démo, les exceptions.
+# Il lit des fichiers et l'API GitHub ; il n'exécute aucun code de la PR.
+name: dossier
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        type: string
+        required: true
+      kit-repository:
+        type: string
+        default: EtienneLescot/forge-kit
+      node-version:
+        type: string
+        default: '26'
+      preview-url:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  dossier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Publier le dossier de preuves
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PREVIEW_URL: ${{ inputs.preview-url }}
+        run: node .forge-kit/bin/forge.mjs dossier

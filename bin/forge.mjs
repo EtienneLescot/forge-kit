@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+import { loadConfig, portes } from '../lib/config.mjs';
+import { issueForm } from '../lib/intention.mjs';
+import { parseArgs } from '../lib/util.mjs';
+
+const AIDE = `forge — les commandes de forge-kit
+
+Contrôles du socle (CI et poste) :
+  forge scenarios [--list]     chaque scénario du changement est cité par un test
+  forge changements            un seul changement actif par exigence
+  forge trailers               les commits portent CLI, modèle, humain et session
+  forge proprietaire           le changement déclare son propriétaire et son intention
+
+Intention et build :
+  forge dor [--issue N]        Definition of Ready d'une intention
+  forge demarrer N [--nom x]   fige l'intention N dans un nouveau changement OpenSpec
+  forge curseur                affiche le niveau du curseur et les portes actives
+
+Preuves et mesure :
+  forge dossier                publie le dossier de preuves sur la PR
+  forge videos                 range les vidéos Playwright par scénario
+  forge mesure-operateur       publie la consommation de la CLI (ccusage) sur la PR
+  forge mesure                 mesure le changement après la mise en ligne
+
+Installation :
+  forge init [dossier]         installe le kit dans un projet
+  forge plateforme             étiquettes, environnements et ruleset sur GitHub
+  forge formulaire             affiche le formulaire d'issue généré du contrat
+  forge session                hook de démarrage de session (CLI)
+  forge trailer-hook FICHIER   hook Git prepare-commit-msg
+`;
+
+const COMMANDES = {
+  scenarios: () => import('../lib/commands/scenarios.mjs').then((m) => m.run),
+  changements: () => import('../lib/commands/changements.mjs').then((m) => m.run),
+  trailers: () => import('../lib/commands/trailers.mjs').then((m) => m.run),
+  proprietaire: () => import('../lib/commands/proprietaire.mjs').then((m) => m.run),
+  dor: () => import('../lib/commands/dor.mjs').then((m) => m.run),
+  demarrer: () => import('../lib/commands/demarrer.mjs').then((m) => m.run),
+  dossier: () => import('../lib/commands/dossier.mjs').then((m) => m.run),
+  videos: () => import('../lib/commands/videos.mjs').then((m) => m.run),
+  'mesure-operateur': () => import('../lib/commands/mesure.mjs').then((m) => m.operateur),
+  mesure: () => import('../lib/commands/mesure.mjs').then((m) => m.run),
+  init: () => import('../lib/commands/init.mjs').then((m) => m.run),
+  plateforme: () => import('../lib/commands/plateforme.mjs').then((m) => m.run),
+  session: () => import('../lib/commands/session.mjs').then((m) => m.run),
+  'trailer-hook': () => import('../lib/commands/session.mjs').then((m) => m.trailerHook),
+  formulaire: async () => async () => {
+    process.stdout.write(issueForm());
+    return 0;
+  },
+  curseur: async () => async () => {
+    const cfg = loadConfig();
+    const p = portes(cfg.curseur);
+    console.log(`Curseur : ${cfg.curseur}`);
+    console.log(`- validation de l'intention par l'opérateur : ${p.validationIntention ? 'oui' : 'non'}`);
+    console.log(`- décision de fusion par l'opérateur : ${p.decisionFusion ? 'oui' : 'non (fusion automatique)'}`);
+    console.log(`- approbation de la mise en production : ${p.approbationProduction ? 'oui (environnement production)' : 'non (environnement production-auto)'}`);
+    if (process.env.GITHUB_OUTPUT) {
+      const { appendFileSync } = await import('node:fs');
+      appendFileSync(process.env.GITHUB_OUTPUT, `niveau=${cfg.curseur}\nenvironnement=${p.approbationProduction ? 'production' : 'production-auto'}\n`);
+    }
+    return 0;
+  },
+};
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (!cmd || cmd === 'aide' || cmd === '--help' || !COMMANDES[cmd]) {
+  console.log(AIDE);
+  process.exit(cmd && !COMMANDES[cmd] && cmd !== 'aide' && cmd !== '--help' ? 2 : 0);
+}
+try {
+  const fn = await COMMANDES[cmd]();
+  process.exitCode = await fn(parseArgs(rest));
+} catch (e) {
+  console.error(`❌ forge ${cmd} : ${e.message}`);
+  process.exitCode = 1;
+}
