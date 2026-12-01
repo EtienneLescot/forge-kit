@@ -1,6 +1,7 @@
-# La mise en ligne à la fusion sur main (GitOps). Le curseur, lu dans forge.config.json,
-# choisit l'environnement : « production » attend l'approbation de l'opérateur,
-# « production-auto » part seul. La mesure du changement suit la mise en ligne.
+# La mise en service à chaque fusion sur main (GitOps). Le curseur, lu dans forge.config.json,
+# choisit la porte : « production » attend l'approbation de l'opérateur, « production-auto » part seule.
+# La porte passée, la version est publiée dans l'environnement « local » ; l'agent du poste
+# (npx forge local) la met en service et rend compte, ce qui déclenche la mesure.
 name: deploiement
 
 on:
@@ -15,25 +16,6 @@ on:
       node-version:
         type: string
         default: '26'
-      port:
-        type: string
-        default: '3000'
-      max-scale:
-        type: string
-        default: '2'
-      health-path:
-        type: string
-        default: /api/sante
-      migrate-command:
-        type: string
-        default: node migrate.mjs
-    secrets:
-      SCW_ACCESS_KEY:
-        required: true
-      SCW_SECRET_KEY:
-        required: true
-      SCW_APP_SECRET_KEY:
-        required: true
 
 permissions:
   contents: read
@@ -62,95 +44,18 @@ jobs:
         id: curseur
         run: node .forge-kit/bin/forge.mjs curseur
 
-  production:
+  publication:
     needs: cible
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     concurrency:
-      group: production-${{ github.repository }}
+      group: publication-${{ github.repository }}
       cancel-in-progress: false
     environment:
       name: ${{ needs.cible.outputs.environnement }}
-      url: ${{ steps.conteneur.outputs.url }}
-    env:
-      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
-      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
-      SCW_DEFAULT_ORGANIZATION_ID: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
-      SCW_DEFAULT_PROJECT_ID: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
-      SCW_DEFAULT_REGION: fr-par
-      SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
-      NOM: ${{ github.event.repository.name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ inputs.kit-repository }}
-          ref: ${{ inputs.kit-ref }}
-          path: .forge-kit
-          persist-credentials: false
-      - uses: ./.forge-kit/actions/scw
-      - name: Vérifier les prérequis Scaleway
-        env:
-          SCW_CI_APP_ID: ${{ vars.SCW_CI_APP_ID }}
-          SCW_APP_ID: ${{ vars.SCW_APP_ID }}
-          SCW_APP_SECRET_KEY: ${{ secrets.SCW_APP_SECRET_KEY }}
-        run: .forge-kit/scripts/scaleway.sh prerequis app
-      - name: Registre d'images
-        id: registre
-        run: |
-          ADRESSE=$(.forge-kit/scripts/scaleway.sh registre "$NOM-${SCW_DEFAULT_PROJECT_ID:0:8}")
-          echo "adresse=$ADRESSE" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: rg.fr-par.scw.cloud
-          username: nologin
-          password: ${{ secrets.SCW_SECRET_KEY }}
-      - name: Image de la version
-        id: image
-        run: echo "ref=${{ steps.registre.outputs.adresse }}/app:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.image.outputs.ref }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Base de production (Serverless SQL)
-        id: base
-        run: |
-          read -r HOTE BASE < <(.forge-kit/scripts/scaleway.sh base "$NOM-prod" 2)
-          echo "hote=$HOTE" >> "$GITHUB_OUTPUT"
-          echo "nom=$BASE" >> "$GITHUB_OUTPUT"
-      - name: Migrations
-        env:
-          MIGRATION_URL: postgres://${{ vars.SCW_CI_APP_ID }}:${{ secrets.SCW_SECRET_KEY }}@${{ steps.base.outputs.hote }}:5432/${{ steps.base.outputs.nom }}?sslmode=require
-          MIGRATE: ${{ inputs.migrate-command }}
-        run: docker run --rm -e DATABASE_URL="$MIGRATION_URL" "${{ steps.image.outputs.ref }}" $MIGRATE
-      - name: Conteneur de production
-        id: conteneur
-        env:
-          APP_DATABASE_URL: postgres://${{ vars.SCW_APP_ID }}:${{ secrets.SCW_APP_SECRET_KEY }}@${{ steps.base.outputs.hote }}:5432/${{ steps.base.outputs.nom }}?sslmode=require
-        run: |
-          URL=$(.forge-kit/scripts/scaleway.sh conteneur "$NOM" "${{ steps.image.outputs.ref }}" "${{ inputs.max-scale }}" "${{ inputs.port }}")
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
-          echo "En ligne : $URL" >> "$GITHUB_STEP_SUMMARY"
-      - name: Vérifier que l'application répond
-        env:
-          URL: ${{ steps.conteneur.outputs.url }}${{ inputs.health-path }}
-        run: curl -fsS --retry 40 --retry-delay 5 --retry-all-errors --max-time 30 "$URL"
-
-  mesure:
-    needs: [cible, production]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
-      issues: write
-      pull-requests: write
+      deployments: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,7 +69,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ inputs.node-version }}
-      - name: Mesurer le changement mis en ligne
+      - name: Publier la version pour la mise en service
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node .forge-kit/bin/forge.mjs mesure
+        run: node .forge-kit/bin/forge.mjs publier

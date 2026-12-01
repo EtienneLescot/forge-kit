@@ -1,6 +1,7 @@
 # Le socle de sensors : toujours actif, bloquant et déterministe.
 # Appelé par le projet ; rendu bloquant par le ruleset « forge-socle ».
 # Les noms des jobs sont le contrat avec le ruleset (voir lib/commands/plateforme.mjs).
+# Aucun secret : tous les outils sont libres ou natifs de GitHub.
 name: socle
 
 on:
@@ -20,9 +21,6 @@ on:
         description: Licences autorisées pour les nouvelles dépendances (SPDX, séparées par des virgules)
         type: string
         default: 'MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CC0-1.0, CC-BY-4.0, Unlicense, BlueOak-1.0.0, Python-2.0, MPL-2.0, LGPL-3.0-or-later'
-    secrets:
-      SONAR_TOKEN:
-        required: false
 
 permissions:
   contents: read
@@ -99,35 +97,30 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  sonar:
+  qualite:
     needs: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - name: Refuser l'analyse sans secret (PR venant d'un fork)
-        if: github.event.pull_request.head.repo.fork
-        run: |
-          echo "::error title=Quality gate::Une PR venant d'un fork ne reçoit aucun secret. Un mainteneur doit la reprendre dans une branche du dépôt."
-          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: couverture
           path: coverage
-      - name: Quality gate (SonarQube Cloud)
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY || format('{0}_{1}', github.repository_owner, github.event.repository.name) }}
-            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.qualitygate.timeout=600
+      - name: Qualité (couverture du code modifié, duplication)
+        run: node .forge-kit/bin/forge.mjs qualite
 
   codeql:
     runs-on: ubuntu-latest

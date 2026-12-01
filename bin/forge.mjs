@@ -17,10 +17,18 @@ Intention et build :
   forge curseur                affiche le niveau du curseur et les portes actives
 
 Preuves et mesure :
+  forge qualite                couverture du code modifié et duplication
   forge dossier                publie le dossier de preuves sur la PR
   forge videos                 range les vidéos Playwright par scénario
   forge mesure-operateur       publie la consommation de la CLI (ccusage) sur la PR
-  forge mesure                 mesure le changement après la mise en ligne
+  forge mesure                 mesure le changement après la mise en service
+
+Environnement local :
+  forge local [--une]          agent de mise en service des versions publiées
+  forge local --arreter        arrête l'application et la base locales
+  forge essayer N              essaie la PR N sur le poste
+  forge publier                publie la version courante (CI)
+  forge retour-arriere [--version sha]  remet en service la version précédente
 
 Installation :
   forge init [dossier]         installe le kit dans un projet
@@ -38,6 +46,11 @@ const COMMANDES = {
   dor: () => import('../lib/commands/dor.mjs').then((m) => m.run),
   demarrer: () => import('../lib/commands/demarrer.mjs').then((m) => m.run),
   dossier: () => import('../lib/commands/dossier.mjs').then((m) => m.run),
+  qualite: () => import('../lib/commands/qualite.mjs').then((m) => m.run),
+  local: () => import('../lib/commands/local.mjs').then((m) => m.run),
+  essayer: () => import('../lib/commands/essayer.mjs').then((m) => m.run),
+  publier: () => import('../lib/commands/publier.mjs').then((m) => m.run),
+  'retour-arriere': () => import('../lib/commands/publier.mjs').then((m) => m.retourArriere),
   videos: () => import('../lib/commands/videos.mjs').then((m) => m.run),
   'mesure-operateur': () => import('../lib/commands/mesure.mjs').then((m) => m.operateur),
   mesure: () => import('../lib/commands/mesure.mjs').then((m) => m.run),
@@ -55,7 +68,7 @@ const COMMANDES = {
     console.log(`Curseur : ${cfg.curseur}`);
     console.log(`- validation de l'intention par l'opérateur : ${p.validationIntention ? 'oui' : 'non'}`);
     console.log(`- décision de fusion par l'opérateur : ${p.decisionFusion ? 'oui' : 'non (fusion automatique)'}`);
-    console.log(`- approbation de la mise en production : ${p.approbationProduction ? 'oui (environnement production)' : 'non (environnement production-auto)'}`);
+    console.log(`- approbation de la mise en service : ${p.approbationProduction ? 'oui (environnement production)' : 'non (environnement production-auto)'}`);
     if (process.env.GITHUB_OUTPUT) {
       const { appendFileSync } = await import('node:fs');
       appendFileSync(process.env.GITHUB_OUTPUT, `niveau=${cfg.curseur}\nenvironnement=${p.approbationProduction ? 'production' : 'production-auto'}\n`);

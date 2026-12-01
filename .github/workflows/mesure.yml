@@ -1,0 +1,47 @@
+# La mesure du changement, quand l'agent du poste signale la mise en service.
+name: mesure
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        type: string
+        required: true
+      kit-repository:
+        type: string
+        default: EtienneLescot/forge-kit
+      node-version:
+        type: string
+        default: '26'
+
+permissions:
+  contents: read
+
+jobs:
+  mesure:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'local'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Mesurer le changement mis en service
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .forge-kit/bin/forge.mjs mesure
