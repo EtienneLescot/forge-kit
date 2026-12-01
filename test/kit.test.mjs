@@ -284,3 +284,33 @@ test('en tout automatique, le dossier ne demande pas de traiter les exceptions a
   assert.match(d, /la fusion n'attend pas/);
   assert.doesNotMatch(d, /avant toute fusion/);
 });
+
+test('un commit lancé depuis Claude Code porte la session en cours, pas une note périmée', async () => {
+  const { sessionDuCommit, traceDeSession } = await import('../lib/commands/session.mjs');
+  const root = projet({ '.forge/session.json': JSON.stringify({ cli: 'claude-code', model: 'claude-opus-5-5', human: '@etienne', session: 'ancienne' }) });
+  const projets = projet({ 'un-projet/nouvelle.jsonl': '{"message":{"model":"claude-sonnet-5-5"}}\n' });
+  assert.equal(traceDeSession('nouvelle', projets), join(projets, 'un-projet', 'nouvelle.jsonl'));
+  assert.equal(traceDeSession('absente', projets), null);
+  // Hors de Claude Code, la note du démarrage fait foi.
+  assert.equal(sessionDuCommit({}, root).session, 'ancienne');
+  // Même session : la note est reprise telle quelle, avec son modèle.
+  assert.equal(sessionDuCommit({ CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'ancienne' }, root).model, 'claude-opus-5-5');
+  // Autre session : son identifiant, l'humain de la note, et le modèle à relire dans sa trace.
+  const s = sessionDuCommit({ CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'nouvelle' }, root);
+  assert.equal(s.session, 'nouvelle');
+  assert.equal(s.human, '@etienne');
+  assert.equal(s.model, null);
+});
+
+test('les règles OpenSpec du gabarit sont entre guillemets, sans quoi YAML lit « : » comme une clé', () => {
+  const texte = readFileSync(join(KIT, 'template/openspec/config.yaml'), 'utf8');
+  const regles = texte.slice(texte.indexOf('\nrules:')).split('\n').filter((l) => /^\s+- /.test(l));
+  assert.ok(regles.length >= 6);
+  for (const l of regles) assert.match(l, /^\s+- ".*"$/, l);
+});
+
+test('essayer crée son dossier avant d’y écrire et reste au premier plan', () => {
+  const source = readFileSync(join(KIT, 'lib/commands/essayer.mjs'), 'utf8');
+  assert.ok(source.indexOf('mkdirSync(etat') < source.indexOf('preparerVersion('));
+  assert.match(source, /setInterval/);
+});
