@@ -1,0 +1,26 @@
+{
+  "name": "forge-kit",
+  "version": "0.1.0",
+  "description": "Kit portable pour construire du logiciel avec des agents de code, piloté par la spec et les preuves",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "forge": "bin/forge.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "template",
+    "docs"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EtienneLescot/forge-kit.git"
+  }
+}
