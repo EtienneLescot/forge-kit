@@ -256,3 +256,10 @@ test('les jobs du socle correspondent aux contrôles requis', () => {
   const jobs = [...socle.matchAll(/^  ([a-z-]+):\n    (?:if|needs|runs-on)/gm)].map((m) => `socle / ${m[1]}`);
   for (const c of CONTROLES_REQUIS.filter((c) => c.startsWith('socle /'))) assert.ok(jobs.includes(c), `job manquant : ${c}`);
 });
+
+test('le compte des exceptions regroupe dépendances et migrations', async () => {
+  const { countExceptions, renderExceptions } = await import('../lib/dossier.mjs');
+  const ex = { rouges: [{ name: 'socle / lint', conclusion: 'failure' }], sensibles: [], dependances: ['a', 'b', 'c'], migrations: ['drizzle/0001.sql'], budget: [] };
+  assert.equal(countExceptions(ex), 3);
+  assert.match(renderExceptions(ex), /\n\n\*\*Nouvelles dépendances \(3\)\*\*/);
+});

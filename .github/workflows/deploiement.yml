@@ -91,9 +91,17 @@ jobs:
           path: .forge-kit
           persist-credentials: false
       - uses: ./.forge-kit/actions/scw
+      - name: Vérifier les prérequis Scaleway
+        env:
+          SCW_CI_APP_ID: ${{ vars.SCW_CI_APP_ID }}
+          SCW_APP_ID: ${{ vars.SCW_APP_ID }}
+          SCW_APP_SECRET_KEY: ${{ secrets.SCW_APP_SECRET_KEY }}
+        run: .forge-kit/scripts/scaleway.sh prerequis app
       - name: Registre d'images
         id: registre
-        run: echo "adresse=$(.forge-kit/scripts/scaleway.sh registre "$NOM-${SCW_DEFAULT_PROJECT_ID:0:8}")" >> "$GITHUB_OUTPUT"
+        run: |
+          ADRESSE=$(.forge-kit/scripts/scaleway.sh registre "$NOM-${SCW_DEFAULT_PROJECT_ID:0:8}")
+          echo "adresse=$ADRESSE" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
