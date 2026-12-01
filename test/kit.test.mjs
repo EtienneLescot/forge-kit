@@ -263,3 +263,10 @@ test('le compte des exceptions regroupe dépendances et migrations', async () =>
   assert.equal(countExceptions(ex), 3);
   assert.match(renderExceptions(ex), /\n\n\*\*Nouvelles dépendances \(3\)\*\*/);
 });
+
+test('le modèle se lit dans la trace de la session', async () => {
+  const { modeleDepuisTrace } = await import('../lib/commands/session.mjs');
+  const root = projet({ 't.jsonl': '{"message":{"model":"claude-sonnet-5-5"}}\n{"message":{"model":"claude-opus-5-5"}}\n' });
+  assert.equal(modeleDepuisTrace(join(root, 't.jsonl')), 'claude-opus-5-5');
+  assert.equal(modeleDepuisTrace(null), null);
+});
