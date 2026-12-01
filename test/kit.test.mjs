@@ -270,3 +270,17 @@ test('le modèle se lit dans la trace de la session', async () => {
   assert.equal(modeleDepuisTrace(join(root, 't.jsonl')), 'claude-opus-5-5');
   assert.equal(modeleDepuisTrace(null), null);
 });
+
+test('une option vide reste une chaîne vide', async () => {
+  const { parseArgs } = await import('../lib/util.mjs');
+  assert.deepEqual(parseArgs(['--version', '']), { _: [], version: '' });
+  assert.deepEqual(parseArgs(['--une']), { _: [], une: true });
+});
+
+test('en tout automatique, le dossier ne demande pas de traiter les exceptions avant la fusion', async () => {
+  const { renderDossier } = await import('../lib/dossier.mjs');
+  const ex = { rouges: [], sensibles: [], dependances: [], migrations: ['drizzle/0000.sql'], budget: [] };
+  const d = renderDossier({ changes: [], demo: { videos: [] }, exceptions: ex, curseur: 'tout-automatique' });
+  assert.match(d, /la fusion n'attend pas/);
+  assert.doesNotMatch(d, /avant toute fusion/);
+});
