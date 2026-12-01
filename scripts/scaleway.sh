@@ -79,8 +79,25 @@ supprimer() {
   return 0
 }
 
+# prerequis [app] : vérifie que les secrets et variables du dépôt sont saisis.
+prerequis() {
+  local manquants=() v
+  for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_ORGANIZATION_ID SCW_DEFAULT_PROJECT_ID SCW_CONTAINER_NAMESPACE_ID; do
+    [ -n "${!v:-}" ] || manquants+=("$v")
+  done
+  if [ "${1:-}" = app ]; then
+    for v in SCW_CI_APP_ID SCW_APP_ID SCW_APP_SECRET_KEY; do [ -n "${!v:-}" ] || manquants+=("$v"); done
+  fi
+  if [ ${#manquants[@]} -gt 0 ]; then
+    echo "::error title=Prérequis Scaleway::Secrets ou variables du dépôt absents : ${manquants[*]}. Voir docs/prerequis.md de forge-kit."
+    exit 1
+  fi
+  echo "Prérequis Scaleway présents."
+}
+
 cmd="$1"; shift
 case "$cmd" in
+  prerequis) prerequis "$@" ;;
   registre) registre "$@" ;;
   base) base "$@" ;;
   conteneur) conteneur "$@" ;;

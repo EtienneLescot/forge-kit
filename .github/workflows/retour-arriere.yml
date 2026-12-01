@@ -55,6 +55,8 @@ jobs:
           path: .forge-kit
           persist-credentials: false
       - uses: ./.forge-kit/actions/scw
+      - name: Vérifier les prérequis Scaleway
+        run: .forge-kit/scripts/scaleway.sh prerequis
       - name: Choisir la version à redéployer
         id: version
         env:
