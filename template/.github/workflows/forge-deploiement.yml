@@ -1,4 +1,5 @@
-# La mise en ligne à chaque fusion sur main, puis la mesure du changement.
+# La mise en service à chaque fusion sur main : la porte du curseur, puis la publication
+# de la version pour l'agent du poste (npx forge local).
 name: forge-deploiement
 
 on:
@@ -14,10 +15,4 @@ jobs:
       kit-ref: KIT_REF
     permissions:
       contents: read
-      actions: read
-      issues: write
-      pull-requests: write
-    secrets:
-      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
-      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
-      SCW_APP_SECRET_KEY: ${{ secrets.SCW_APP_SECRET_KEY }}
+      deployments: write

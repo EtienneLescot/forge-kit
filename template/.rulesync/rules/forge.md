@@ -36,3 +36,5 @@ Personne ne lit le code de ce projet. L'opérateur travaille sur l'intention, la
 | `npx forge curseur` | Le niveau du curseur et les portes actives |
 | `npx forge scenarios --list` | Les identifiants de scénarios à citer dans les tests |
 | `npx openspec validate --all --strict` | La validation stricte de la spec |
+| `npx forge essayer <PR>` | Essayer une PR sur le poste, avec une base en mémoire |
+| `npx forge local` | L'agent qui met en service, sur le poste, les versions passées par la porte du curseur |

@@ -55,10 +55,18 @@ La commande additionne la consommation des sessions citées dans les trailers et
 npx forge curseur
 ```
 
-- **Tout automatique** : active la fusion automatique avec `gh pr merge <PR> --auto --squash`. La mise en ligne suit seule. Attends la fin du workflow `forge-deploiement` et donne à l'opérateur l'adresse en ligne et le tableau de mesure.
+- **Tout automatique** : active la fusion automatique avec `gh pr merge <PR> --auto --squash`. La mise en service suit seule : la CI publie la version, puis l'agent du poste (`npx forge local`, lancé par l'opérateur dans un terminal) la construit et la sert. Attends que le déploiement de l'environnement `local` passe à `success` :
+
+  ```bash
+  gh api "repos/{owner}/{repo}/deployments?environment=local&per_page=1" --jq '.[0].id' \
+    | xargs -I{} gh api "repos/{owner}/{repo}/deployments/{}/statuses?per_page=1" --jq '.[0].state'
+  ```
+
+  Donne ensuite à l'opérateur l'adresse de l'application et le commentaire de mesure publié sur la PR.
 - **Jalons** : ne fusionne pas. La décision revient à l'opérateur. Donne-lui :
   - le lien de la PR et de son dossier de preuves ;
   - les exceptions éventuelles, en une phrase chacune ;
-  - la suite : il fusionne s'il est d'accord, puis il approuve le déploiement dans l'environnement `production`.
+  - la commande pour essayer la PR sur son poste : `npx forge essayer <PR>` ;
+  - la suite : il fusionne s'il est d'accord, puis il approuve le déploiement dans l'environnement `production`. L'agent du poste met alors la version en service.
 
-Ne dis jamais « c'est en ligne » avant d'avoir vu le workflow de déploiement réussir.
+Ne dis jamais « c'est en service » avant d'avoir vu le déploiement `local` en `success`. Si l'agent du poste ne tourne pas, dis-le à l'opérateur : la version attend, publiée, qu'il le lance.

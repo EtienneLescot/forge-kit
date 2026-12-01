@@ -1,5 +1,6 @@
-# La démo : une preview par PR sur les conteneurs serverless de Scaleway, avec une base éphémère,
-# puis les scénarios E2E joués sur la preview, une vidéo par scénario.
+# La démo : à chaque PR, l'application est construite et démarrée dans le runner, avec un PostgreSQL
+# éphémère. Les scénarios E2E y sont joués, une vidéo par scénario. Aucun secret : les PR de forks
+# passent par le même chemin.
 name: preview
 
 on:
@@ -17,119 +18,46 @@ on:
       port:
         type: string
         default: '3000'
-      max-scale:
-        type: string
-        default: '1'
       health-path:
         type: string
         default: /api/sante
+      build-command:
+        type: string
+        default: npm run build
       migrate-command:
         type: string
         default: node migrate.mjs
-    secrets:
-      SCW_ACCESS_KEY:
-        required: true
-      SCW_SECRET_KEY:
-        required: true
-      SCW_APP_SECRET_KEY:
-        required: true
+      start-command:
+        type: string
+        default: npx next start
     outputs:
       url:
-        value: ${{ jobs.deploiement.outputs.url }}
+        value: ''
 
 permissions:
   contents: read
 
 jobs:
-  deploiement:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    concurrency:
-      group: preview-${{ github.repository }}-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    outputs:
-      url: ${{ steps.conteneur.outputs.url }}
-    env:
-      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
-      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
-      SCW_DEFAULT_ORGANIZATION_ID: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
-      SCW_DEFAULT_PROJECT_ID: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
-      SCW_DEFAULT_REGION: fr-par
-      SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
-      NOM: ${{ github.event.repository.name }}-pr-${{ github.event.pull_request.number }}
-    steps:
-      - name: Refuser la preview sans secret (PR venant d'un fork)
-        if: github.event.pull_request.head.repo.fork
-        run: |
-          echo "::error title=Preview::Une PR venant d'un fork ne reçoit aucun secret. Un mainteneur doit la reprendre dans une branche du dépôt."
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ inputs.kit-repository }}
-          ref: ${{ inputs.kit-ref }}
-          path: .forge-kit
-          persist-credentials: false
-      - uses: ./.forge-kit/actions/scw
-      - name: Vérifier les prérequis Scaleway
-        env:
-          SCW_CI_APP_ID: ${{ vars.SCW_CI_APP_ID }}
-          SCW_APP_ID: ${{ vars.SCW_APP_ID }}
-          SCW_APP_SECRET_KEY: ${{ secrets.SCW_APP_SECRET_KEY }}
-        run: .forge-kit/scripts/scaleway.sh prerequis app
-      - name: Registre d'images
-        id: registre
-        run: |
-          ADRESSE=$(.forge-kit/scripts/scaleway.sh registre "${NOM%-pr-*}-${SCW_DEFAULT_PROJECT_ID:0:8}")
-          echo "adresse=$ADRESSE" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: rg.fr-par.scw.cloud
-          username: nologin
-          password: ${{ secrets.SCW_SECRET_KEY }}
-      - name: Image de la PR
-        id: image
-        run: echo "ref=${{ steps.registre.outputs.adresse }}/app:pr-${{ github.event.pull_request.number }}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.image.outputs.ref }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Base éphémère (Serverless SQL)
-        id: base
-        run: |
-          read -r HOTE BASE < <(.forge-kit/scripts/scaleway.sh base "$NOM" 1)
-          echo "hote=$HOTE" >> "$GITHUB_OUTPUT"
-          echo "nom=$BASE" >> "$GITHUB_OUTPUT"
-      - name: Migrations
-        env:
-          MIGRATION_URL: postgres://${{ vars.SCW_CI_APP_ID }}:${{ secrets.SCW_SECRET_KEY }}@${{ steps.base.outputs.hote }}:5432/${{ steps.base.outputs.nom }}?sslmode=require
-          MIGRATE: ${{ inputs.migrate-command }}
-        run: docker run --rm -e DATABASE_URL="$MIGRATION_URL" "${{ steps.image.outputs.ref }}" $MIGRATE
-      - name: Conteneur de la preview
-        id: conteneur
-        env:
-          APP_DATABASE_URL: postgres://${{ vars.SCW_APP_ID }}:${{ secrets.SCW_APP_SECRET_KEY }}@${{ steps.base.outputs.hote }}:5432/${{ steps.base.outputs.nom }}?sslmode=require
-        run: |
-          URL=$(.forge-kit/scripts/scaleway.sh conteneur "$NOM" "${{ steps.image.outputs.ref }}" "${{ inputs.max-scale }}" "${{ inputs.port }}")
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
-          echo "Preview : $URL" >> "$GITHUB_STEP_SUMMARY"
-      - name: Attendre que la preview réponde
-        env:
-          URL: ${{ steps.conteneur.outputs.url }}${{ inputs.health-path }}
-        run: curl -fsS --retry 40 --retry-delay 5 --retry-all-errors --max-time 30 "$URL"
-
   e2e:
-    needs: deploiement
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       videos: ${{ steps.videos.outputs.videos }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -145,11 +73,27 @@ jobs:
           node-version: ${{ inputs.node-version }}
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Construire l'application
+        env:
+          BUILD: ${{ inputs.build-command }}
+        run: $BUILD
+      - name: Migrer la base éphémère
+        env:
+          MIGRATE: ${{ inputs.migrate-command }}
+        run: $MIGRATE
+      - name: Démarrer la preview
+        env:
+          START: ${{ inputs.start-command }}
+          PORT: ${{ inputs.port }}
+          NODE_ENV: production
+        run: |
+          nohup $START --port "$PORT" > preview.log 2>&1 &
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$PORT${{ inputs.health-path }}"
       - run: npx playwright install --with-deps chromium
       - name: Scénarios E2E sur la preview (Playwright)
         id: tests
         env:
-          BASE_URL: ${{ needs.deploiement.outputs.url }}
+          BASE_URL: http://localhost:${{ inputs.port }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-results.json
         run: |
           set +e
@@ -166,11 +110,14 @@ jobs:
           path: |
             preuves/
             playwright-report/
+            preview.log
           retention-days: 30
           if-no-files-found: ignore
       - name: Résultat des scénarios
+        env:
+          CODE: ${{ steps.tests.outputs.code }}
         run: |
-          if [ "${{ steps.tests.outputs.code }}" != "0" ]; then
+          if [ "$CODE" != "0" ]; then
             echo "::error title=E2E::Au moins un scénario échoue sur la preview. Les vidéos sont dans le dossier de preuves."
             exit 1
           fi

@@ -1,0 +1,18 @@
+# La mesure du changement, déclenchée quand l'agent du poste signale la mise en service.
+name: forge-mesure
+
+on:
+  deployment_status:
+
+permissions: {}
+
+jobs:
+  mesure:
+    uses: EtienneLescot/forge-kit/.github/workflows/mesure.yml@KIT_REF
+    with:
+      kit-ref: KIT_REF
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write

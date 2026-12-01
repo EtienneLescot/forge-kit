@@ -1,72 +1,39 @@
 # Prérequis d'un projet sur forge-kit
 
-Ce guide liste ce que l'opérateur prépare lui-même avant le premier build. Il crée les comptes et saisit les clés. Ni le kit ni l'agent ne manipulent ces identifiants.
-
-Les exemples utilisent un projet nommé `forge-resa`. Remplacez ce nom par celui de votre projet.
+Le kit démarre sans aucun fournisseur en dehors de GitHub. Il ne demande ni compte supplémentaire, ni clé, ni secret.
 
 ## 1. GitHub
 
-- Un dépôt **public**. Les rulesets, CodeQL, SonarQube Cloud et dependency-review y sont gratuits.
-- La CLI GitHub doit pouvoir pousser des workflows. Lancez dans votre terminal :
+- Un dépôt **public**. Les rulesets, CodeQL et dependency-review y sont gratuits, tout comme les minutes de GitHub Actions.
+- La CLI GitHub (`gh`) connectée au compte de l'opérateur, avec le droit de pousser des workflows :
 
   ```bash
   gh auth refresh -h github.com -s workflow
   ```
 
-## 2. Scaleway
+- `npx forge plateforme` règle le reste : graphe de dépendances, étiquettes, environnements de déploiement et ruleset du socle.
 
-Scaleway ne propose pas de plafond de dépense dur. Seules des alertes de budget existent. Le kit borne donc le coût par la technique : conteneurs et bases mis à l'échelle zéro, une instance au plus par preview, et la destruction de chaque preview à la fermeture de sa PR.
+## 2. Le poste de l'opérateur
 
-1. **Un projet dédié**, par exemple `forge-resa`. Il porte les previews et la production, et rien d'autre.
-2. **Une alerte de budget** : Billing > Consumption > Billing alerts. Par exemple, un budget mensuel de 20 € avec des seuils à 50, 80 et 100 %.
-3. **Un namespace de conteneurs** dans ce projet : Serverless > Containers > Create namespace, région `fr-par`, nom `forge-resa`. Notez son identifiant.
-4. **Deux applications IAM**, dans IAM > Applications. Chacune reçoit une politique limitée au seul projet (« Specific projects ») :
+- Node.js 24 ou plus, et Git.
+- **L'agent de mise en service** tourne dans un terminal, depuis le dossier du projet :
 
-   | Application | Ensembles de permissions | Usage |
-   |---|---|---|
-   | `forge-resa-ci` | `ContainersFullAccess`, `ContainerRegistryFullAccess`, `ServerlessSQLDatabaseFullAccess` | La CI : construire l'image, créer et détruire les previews et leurs bases, déployer, migrer |
-   | `forge-resa-app` | `ServerlessSQLDatabaseDataReadWrite` | L'application en fonctionnement : lire et écrire des données, sans pouvoir créer, supprimer ni modifier le schéma |
+  ```bash
+  npx forge local
+  ```
 
-   Pour chacune, générez une clé API (IAM > API keys, porteur = l'application). La clé secrète ne s'affiche qu'une fois.
+  Il interroge GitHub toutes les 15 secondes. Quand une version a passé la porte du curseur, il la construit dans `~/.forge/<propriétaire>-<dépôt>/versions/`, applique les migrations sur une base PostgreSQL locale (PGlite, données dans `~/.forge/<propriétaire>-<dépôt>/base/`), et la sert sur `http://localhost:3000`. Il rend ensuite compte à GitHub, ce qui déclenche la mesure.
 
-## 3. SonarQube Cloud
+  Si l'agent est arrêté, rien n'est perdu : les versions publiées l'attendent, et il les reprend au redémarrage. `npx forge local --arreter` arrête l'application et la base.
 
-1. Connectez-vous sur [sonarcloud.io](https://sonarcloud.io) avec GitHub.
-2. Créez une organisation liée à votre compte GitHub et choisissez le plan **gratuit pour l'open source** (« SonarQube for OSS »). Il analyse les PR et les branches des dépôts publics.
-3. Importez les dépôts du projet.
-4. Pour le dépôt de l'application : Administration > Analysis Method, **désactivez Automatic Analysis**. La CI fait l'analyse et importe la couverture des tests.
-5. Générez un jeton : My Account > Security.
+- **Essayer une PR** avant de décider : `npx forge essayer <numéro>` la sert sur `http://localhost:3200` avec une base en mémoire.
 
-## 4. Secrets et variables du dépôt
+## 3. La sécurité de ce montage
 
-Dans le dépôt de l'application : Settings > Secrets and variables > Actions.
+- **Aucun runner auto-hébergé.** Sur un dépôt public, il exécuterait sur le poste du code venu de l'extérieur. L'agent, lui, ne construit que des versions de `main` qui ont passé le socle et la porte du curseur.
+- **Les installations se font sans scripts** (`npm ci --ignore-scripts`).
+- **Aucun secret dans le dépôt** : les PR venant de forks passent par le même chemin que les autres, preview comprise.
 
-**Secrets** (vous seul les saisissez) :
+## Plus tard : un hébergeur
 
-| Nom | Valeur |
-|---|---|
-| `SCW_ACCESS_KEY` | La clé d'accès de `forge-resa-ci` |
-| `SCW_SECRET_KEY` | La clé secrète de `forge-resa-ci` |
-| `SCW_APP_SECRET_KEY` | La clé secrète de `forge-resa-app` |
-| `SONAR_TOKEN` | Le jeton SonarQube Cloud |
-
-**Variables** (des identifiants, pas des secrets) :
-
-| Nom | Valeur |
-|---|---|
-| `SCW_DEFAULT_ORGANIZATION_ID` | L'identifiant de l'organisation Scaleway |
-| `SCW_DEFAULT_PROJECT_ID` | L'identifiant du projet |
-| `SCW_CONTAINER_NAMESPACE_ID` | L'identifiant du namespace de conteneurs |
-| `SCW_CI_APP_ID` | L'identifiant de l'application `forge-resa-ci` |
-| `SCW_APP_ID` | L'identifiant de l'application `forge-resa-app` |
-| `SONAR_ORGANIZATION` | La clé de l'organisation SonarQube Cloud |
-
-Les secrets ne sont jamais transmis aux workflows déclenchés par une PR venant d'un fork. Ces PR ne peuvent donc ni déployer de preview ni lancer l'analyse SonarQube Cloud : un mainteneur doit les reprendre dans une branche du dépôt.
-
-## 5. Environnements de déploiement
-
-Le kit les crée par l'API, et vous n'avez rien à saisir :
-- `production` : le déploiement attend l'approbation de l'opérateur (niveau « jalons » du curseur) ;
-- `production-auto` : le déploiement part seul (niveau « tout automatique »).
-
-Les deux n'acceptent que la branche `main`.
+Le passage à un hébergeur (Scaleway, par exemple) ne touche que deux workflows : la preview et la publication. Le curseur, le dossier de preuves et la mesure restent tels quels.

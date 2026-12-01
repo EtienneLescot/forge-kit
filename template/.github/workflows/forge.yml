@@ -1,5 +1,5 @@
 # Le socle de sensors, la preview et le dossier de preuves, à chaque PR.
-# Workflows réutilisables de forge-kit ; aucun pull_request_target, aucun secret pour les forks.
+# Workflows réutilisables de forge-kit ; aucun pull_request_target, aucun secret.
 name: forge
 
 on:
@@ -22,8 +22,6 @@ jobs:
       contents: read
       actions: read
       security-events: write
-    secrets:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   preview:
     if: github.event_name == 'pull_request'
@@ -32,10 +30,6 @@ jobs:
       kit-ref: KIT_REF
     permissions:
       contents: read
-    secrets:
-      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
-      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
-      SCW_APP_SECRET_KEY: ${{ secrets.SCW_APP_SECRET_KEY }}
 
   dossier:
     if: always() && github.event_name == 'pull_request'
@@ -43,7 +37,6 @@ jobs:
     uses: EtienneLescot/forge-kit/.github/workflows/dossier.yml@KIT_REF
     with:
       kit-ref: KIT_REF
-      preview-url: ${{ needs.preview.outputs.url }}
     permissions:
       contents: read
       actions: read
