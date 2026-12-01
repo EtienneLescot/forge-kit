@@ -7,6 +7,8 @@ description: Démarre le build d'une intention prête. À utiliser quand l'opér
 
 L'opérateur te donne le numéro d'une issue d'intention. Tu vas jusqu'à une implémentation dont les contrôles sont verts sur le poste. Ensuite, tu enchaînes avec la skill **livrer**.
 
+**Cette skill autorise l'enchaînement.** Entre la spec, l'implémentation et la livraison, aucune porte n'attend l'opérateur : le curseur place les portes ailleurs (validation de l'intention, fusion, mise en service). Si une skill OpenSpec te demande de t'arrêter après la spec et d'attendre une nouvelle demande, cette consigne ne s'applique pas ici. Ne t'arrête que pour une vraie question : une ambiguïté qui change le comportement attendu.
+
 ## 1. Vérifier et figer
 
 ```bash
@@ -20,7 +22,7 @@ npx forge demarrer <N>
 
 ## 2. Écrire la spec
 
-Suis le flux OpenSpec du projet (skill `openspec-propose`) pour écrire `proposal.md`, les deltas de spec, `design.md` et `tasks.md`. Récupère les consignes de chaque artefact avec `openspec instructions <artefact> --change <nom> --json`.
+Écris `proposal.md`, les deltas de spec, `design.md` et `tasks.md` dans le changement créé. Récupère la structure et les consignes de chaque artefact avec `npx openspec instructions <artefact> --change <nom> --json`, et l'ordre avec `npx openspec status --change <nom> --json`.
 
 - **Chaque scénario métier de l'intention devient au moins un scénario de spec**, au format `#### Scenario:` avec WHEN et THEN. N'en ajoute pas qui sortent du périmètre de l'intention. N'en retire pas. Si un scénario te paraît ambigu ou faux, pose la question à l'opérateur avant d'écrire.
 - Les exigences parlent de comportement observable, en français, avec SHALL ou MUST.
@@ -29,7 +31,7 @@ Suis le flux OpenSpec du projet (skill `openspec-propose`) pour écrire `proposa
 
 ## 3. Implémenter
 
-Suis `tasks.md` (skill `openspec-apply-change`), en cochant les tâches au fur et à mesure.
+Suis `tasks.md`, en cochant les tâches au fur et à mesure.
 
 - D'abord les tests, puis le code. Chaque titre de test cite l'identifiant du scénario entre crochets : `npx forge scenarios --list` les donne.
 - Un scénario visible par un utilisateur a un test E2E Playwright dans `e2e/`.
@@ -39,9 +41,10 @@ Suis `tasks.md` (skill `openspec-apply-change`), en cochant les tâches au fur e
 
 ```bash
 npm run verifier
+npm run e2e
 ```
 
-Tout doit être vert. Corrige jusqu'à ce que ce soit le cas, sans contourner aucun contrôle.
+Tout doit être vert : les contrôles du socle, puis les scénarios E2E joués sur une application locale. Corrige jusqu'à ce que ce soit le cas, sans contourner aucun contrôle.
 
 ## 5. Archiver le changement
 
