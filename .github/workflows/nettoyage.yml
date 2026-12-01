@@ -1,0 +1,43 @@
+# À la fermeture d'une PR, sa preview et sa base éphémère sont détruites.
+name: nettoyage
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        type: string
+        required: true
+      kit-repository:
+        type: string
+        default: EtienneLescot/forge-kit
+    secrets:
+      SCW_ACCESS_KEY:
+        required: true
+      SCW_SECRET_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  detruire-preview:
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      SCW_DEFAULT_ORGANIZATION_ID: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
+      SCW_DEFAULT_PROJECT_ID: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
+      SCW_DEFAULT_REGION: fr-par
+      SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: ./.forge-kit/actions/scw
+      - name: Détruire la preview et sa base
+        run: .forge-kit/scripts/scaleway.sh supprimer "${{ github.event.repository.name }}-pr-${{ github.event.pull_request.number }}"

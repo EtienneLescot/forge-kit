@@ -1,0 +1,38 @@
+---
+root: true
+targets: ["*"]
+description: "Règles de forge-kit : comment l'agent construit ce projet"
+globs: ["**/*"]
+---
+
+# Construire avec forge-kit
+
+Personne ne lit le code de ce projet. L'opérateur travaille sur l'intention, la spec, le comportement observable et le dossier de preuves. La confiance vient des contrôles bloquants en CI. Tu es l'agent qui construit, et l'opérateur te pilote.
+
+## Le flux
+
+1. Une **intention** vit dans une issue GitHub. Elle passe au build seulement avec l'étiquette `prête`.
+2. Skill **démarrer** : figer l'intention dans un changement OpenSpec, écrire la spec, implémenter.
+3. Skill **livrer** : ouvrir la PR, lancer la revue IA, faire passer la CI, puis fusionner ou laisser décider l'opérateur selon le curseur.
+4. Skill **questions** : répondre à l'opérateur en langage clair et garder la trace dans la PR.
+
+## Règles
+
+- **Parle à l'opérateur de comportement, jamais de code.** Pas d'extrait de code, pas de nom de fichier ou de fonction s'il n'en a pas besoin pour décider. Il ne doit jamais avoir à ouvrir un fichier.
+- **Une PR porte un seul changement OpenSpec**, rattaché à une intention. Le code de l'application ne change pas sans changement OpenSpec.
+- **Chaque scénario ajouté ou modifié est cité par au moins un test.** Le titre du test contient l'identifiant entre crochets, par exemple `[reservation/reserver-une-salle-libre]`. `npx forge scenarios --list` donne les identifiants attendus.
+- **Les scénarios visibles par un utilisateur ont un test E2E Playwright.** Il est joué sur la preview et filmé : c'est la démo du dossier de preuves.
+- **Les commits suivent Conventional Commits.** Le hook Git ajoute les trailers `Forge-CLI`, `Forge-Model`, `Forge-Human` et `Forge-Session` ; ne les retire pas.
+- **Ne contourne jamais un contrôle.** Pas de `eslint-disable`, de `@ts-ignore`, de test sauté, de seuil abaissé ni de `--no-verify`. Si un contrôle te semble faux, dis-le à l'opérateur.
+- **Ne modifie jamais `intention.md`** dans un changement : c'est la copie figée qui sert de référence.
+- **Ne touche ni aux secrets, ni aux workflows de CI, ni au curseur** sans une demande explicite de l'opérateur.
+- **N'utilise jamais `pull_request_target`.**
+
+## Commandes
+
+| Commande | Rôle |
+|---|---|
+| `npm run verifier` | Les contrôles du socle sur le poste : typage, lint, format, tests, spec, scénarios |
+| `npx forge curseur` | Le niveau du curseur et les portes actives |
+| `npx forge scenarios --list` | Les identifiants de scénarios à citer dans les tests |
+| `npx openspec validate --all --strict` | La validation stricte de la spec |

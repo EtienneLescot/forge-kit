@@ -1,0 +1,92 @@
+# Le retour arrière en un clic : redéploie l'image de la mise en ligne précédente,
+# ou celle d'un commit donné. Le schéma de base n'est pas ramené en arrière : les migrations
+# doivent rester compatibles avec la version précédente (elles remontent dans les exceptions).
+name: retour-arriere
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        type: string
+        required: true
+      kit-repository:
+        type: string
+        default: EtienneLescot/forge-kit
+      version:
+        description: Commit à redéployer (vide = la mise en ligne précédente)
+        type: string
+        default: ''
+      health-path:
+        type: string
+        default: /api/sante
+    secrets:
+      SCW_ACCESS_KEY:
+        required: true
+      SCW_SECRET_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  retour-arriere:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production-auto
+      url: ${{ steps.redeploiement.outputs.url }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      SCW_DEFAULT_ORGANIZATION_ID: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
+      SCW_DEFAULT_PROJECT_ID: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
+      SCW_DEFAULT_REGION: fr-par
+      SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
+      NOM: ${{ github.event.repository.name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: ./.forge-kit/actions/scw
+      - name: Choisir la version à redéployer
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          ACTUELLE=$(.forge-kit/scripts/scaleway.sh image-actuelle "$NOM")
+          echo "Image servie aujourd'hui : $ACTUELLE"
+          if [ -n "$VERSION" ]; then
+            CIBLE="$VERSION"
+          else
+            # Les mises en ligne réussies, de la plus récente à la plus ancienne ; on prend
+            # la première qui n'est pas l'image servie.
+            CIBLE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/forge-deploiement.yml/runs?branch=main&status=success&per_page=20" \
+              --jq '.workflow_runs[].head_sha' | while read -r SHA; do
+                case "$ACTUELLE" in *":$SHA") ;; *) echo "$SHA"; break ;; esac
+              done)
+          fi
+          if [ -z "$CIBLE" ]; then echo "::error::Aucune version précédente à redéployer."; exit 1; fi
+          echo "image=${ACTUELLE%:*}:$CIBLE" >> "$GITHUB_OUTPUT"
+          echo "Retour arrière vers $CIBLE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Redéployer
+        id: redeploiement
+        run: |
+          ID=$(scw container container list namespace-id="$SCW_CONTAINER_NAMESPACE_ID" name="$NOM" -o json | jq -r --arg n "$NOM" '[.[] | select(.name==$n)][0].id')
+          scw container container update "$ID" image="${{ steps.version.outputs.image }}" "environment-variables.FORGE_IMAGE=${{ steps.version.outputs.image }}" -o json >/dev/null
+          for _ in $(seq 1 90); do
+            JSON=$(scw container container get "$ID" -o json)
+            [ "$(jq -r .status <<<"$JSON")" = ready ] && break
+            sleep 5
+          done
+          echo "url=$(jq -r .public_endpoint <<<"$JSON")" >> "$GITHUB_OUTPUT"
+      - name: Vérifier que l'application répond
+        env:
+          URL: ${{ steps.redeploiement.outputs.url }}${{ inputs.health-path }}
+        run: curl -fsS --retry 40 --retry-delay 5 --retry-all-errors --max-time 30 "$URL"

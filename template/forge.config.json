@@ -1,0 +1,16 @@
+{
+  "curseur": "jalons",
+  "tests": ["src/**/*.test.ts", "src/**/*.test.tsx", "e2e/**/*.spec.ts"],
+  "code": ["src/**", "e2e/**", "drizzle/**", "Dockerfile", "migrate.mjs"],
+  "migrations": ["drizzle/*.sql"],
+  "cheminsSensibles": [
+    { "motif": "src/**/auth/**", "raison": "Authentification" },
+    { "motif": "src/**/*auth*", "raison": "Authentification" },
+    { "motif": "src/middleware.ts", "raison": "Authentification" },
+    { "motif": "src/proxy.ts", "raison": "Authentification" },
+    { "motif": "drizzle/**", "raison": "Migration de données" },
+    { "motif": "Dockerfile", "raison": "Infrastructure" },
+    { "motif": ".github/workflows/**", "raison": "Infrastructure de CI" },
+    { "motif": "forge.config.json", "raison": "Réglages de la forge (curseur, chemins sensibles)" }
+  ]
+}

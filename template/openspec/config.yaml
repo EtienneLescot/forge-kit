@@ -1,0 +1,20 @@
+schema: spec-driven
+
+context: |
+  Language: fr
+  All artifacts must be written in fr.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Ce projet est construit avec forge-kit. Chaque changement part d'une intention figée
+  dans intention.md, à côté de proposal.md. Elle est la référence du changement : la spec
+  couvre tous ses scénarios métier, et n'en ajoute pas hors de son périmètre.
+
+rules:
+  proposal:
+    - Commencer par une ligne « Intention : #<numéro> » qui renvoie à l'issue d'origine.
+    - Lister ce qui est hors périmètre, repris de l'intention.
+  specs:
+    - Chaque scénario métier de l'intention donne au moins un scénario de spec.
+    - Les scénarios décrivent un comportement observable, jamais l'implémentation.
+  tasks:
+    - Chaque scénario de spec a une tâche de test qui cite son identifiant entre crochets, par exemple [capacite/nom-du-scenario].
+    - Les scénarios visibles par un utilisateur ont un test E2E Playwright.

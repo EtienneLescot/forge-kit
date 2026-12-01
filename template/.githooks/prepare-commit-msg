@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ajoute les trailers de traçabilité (CLI, modèle, humain, session) au message de commit.
+case "$2" in merge|squash) exit 0 ;; esac
+exec node ./node_modules/forge-kit/bin/forge.mjs trailer-hook "$1"

@@ -1,0 +1,258 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { slug } from '../lib/util.mjs';
+import { parseDelta, readChange, scenarioIds, changesTouched } from '../lib/openspec.mjs';
+import { definitionOfReady, issueForm, parseDuree, parseCout } from '../lib/intention.mjs';
+import { conflicts } from '../lib/commands/changements.mjs';
+import { checkMessage } from '../lib/commands/trailers.mjs';
+import { check as checkOwner } from '../lib/commands/proprietaire.mjs';
+import { citations } from '../lib/commands/scenarios.mjs';
+import { collectVideos } from '../lib/commands/videos.mjs';
+import { renderDossier } from '../lib/dossier.mjs';
+import { loadConfig, portes } from '../lib/config.mjs';
+import { ruleset, CONTROLES_REQUIS } from '../lib/commands/plateforme.mjs';
+
+const KIT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const DELTA = `## Purpose
+Réserver des ressources.
+
+## ADDED Requirements
+
+### Requirement: Réserver un créneau
+Le système SHALL permettre de réserver une ressource libre.
+
+#### Scenario: Réserver une salle libre
+- **WHEN** je réserve la salle Atlas mardi de 10 h à 11 h
+- **THEN** ma réservation apparaît
+
+#### Scenario: Créneau invalide
+- **WHEN** la fin précède le début
+- **THEN** la réservation est refusée
+
+## REMOVED Requirements
+
+### Requirement: Ancienne règle
+**Reason**: obsolète
+**Migration**: aucune
+`;
+
+function projet(files) {
+  const root = mkdtempSync(join(tmpdir(), 'forge-'));
+  for (const [rel, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  }
+  return root;
+}
+
+const INTENTION = `---
+intention: https://github.com/o/r/issues/1
+numero: 1
+proprietaire: "@etienne"
+curseur: jalons
+---
+
+### Appétit : coût IA
+
+10 $
+`;
+
+test('slug : minuscules, sans accents, tirets', () => {
+  assert.equal(slug('Réserver une salle libre !'), 'reserver-une-salle-libre');
+  assert.equal(slug('  Créneau déjà pris  '), 'creneau-deja-pris');
+});
+
+test('parseDelta lit opérations, exigences et scénarios', () => {
+  const d = parseDelta(DELTA);
+  assert.equal(d.length, 2);
+  assert.equal(d[0].op, 'ADDED');
+  assert.equal(d[0].requirement, 'Réserver un créneau');
+  assert.deepEqual(d[0].scenarios.map((s) => s.name), ['Réserver une salle libre', 'Créneau invalide']);
+  assert.match(d[0].scenarios[0].text, /WHEN/);
+  assert.equal(d[1].op, 'REMOVED');
+});
+
+test('scenarioIds : seulement les exigences ajoutées ou modifiées', () => {
+  const root = projet({ 'openspec/changes/reserver/specs/reservation/spec.md': DELTA });
+  const ids = scenarioIds(readChange(root, 'openspec/changes/reserver')).map((s) => s.id);
+  assert.deepEqual(ids, ['reservation/reserver-une-salle-libre', 'reservation/creneau-invalide']);
+});
+
+test('changesTouched reconnaît changements actifs et archivés', () => {
+  const files = ['src/a.ts', 'openspec/changes/x/proposal.md', 'openspec/changes/archive/2026-11-30-y/specs/a/spec.md', 'openspec/specs/a/spec.md'];
+  assert.deepEqual(changesTouched(files), ['openspec/changes/archive/2026-11-30-y', 'openspec/changes/x']);
+});
+
+test('citations trouve les identifiants entre crochets dans les tests', () => {
+  const root = projet({
+    'src/a.test.ts': "it('[reservation/reserver-une-salle-libre] réserve', () => {})",
+    'e2e/b.spec.ts': "test('[reservation/creneau-invalide] refuse', () => {})",
+    'src/c.ts': '[reservation/autre] ne compte pas',
+  });
+  const c = citations(root, ['src/**/*.test.ts', 'e2e/**/*.spec.ts']);
+  assert.ok(c.has('reservation/reserver-une-salle-libre'));
+  assert.ok(c.has('reservation/creneau-invalide'));
+  assert.ok(!c.has('reservation/autre'));
+});
+
+test('un seul changement actif par exigence', () => {
+  const root = projet({
+    'openspec/changes/a/specs/reservation/spec.md': DELTA,
+    'openspec/changes/b/specs/reservation/spec.md': DELTA.replace('Ancienne règle', 'Autre règle'),
+    'openspec/changes/archive/2026-01-01-c/specs/reservation/spec.md': DELTA,
+  });
+  const c = conflicts(root);
+  assert.equal(c.length, 1);
+  assert.match(c[0], /Réserver un créneau/);
+});
+
+test('trailers : les quatre sont exigés, Forge-Human est un identifiant GitHub', () => {
+  const ok = 'feat: x\n\nForge-CLI: claude-code\nForge-Model: m\nForge-Human: @etienne\nForge-Session: abc';
+  assert.deepEqual(checkMessage(ok), []);
+  assert.match(checkMessage('feat: x')[0], /Forge-CLI, Forge-Model, Forge-Human, Forge-Session/);
+  assert.match(checkMessage(ok.replace('@etienne', 'Etienne'))[0], /identifiant GitHub/);
+});
+
+test("propriétaire : le code ne change pas sans changement, le changement déclare son propriétaire", () => {
+  const cfg = loadConfig(projet({}));
+  const sans = checkOwner(projet({}), ['src/app/page.tsx'], cfg);
+  assert.match(sans[0], /sans changement OpenSpec/);
+  const root = projet({ 'openspec/changes/x/intention.md': INTENTION, 'openspec/changes/x/specs/r/spec.md': DELTA });
+  assert.deepEqual(checkOwner(root, ['src/app/page.tsx', 'openspec/changes/x/proposal.md'], cfg), []);
+  const root2 = projet({ 'openspec/changes/x/intention.md': INTENTION.replace('proprietaire: "@etienne"\n', '') });
+  assert.match(checkOwner(root2, ['openspec/changes/x/proposal.md'], cfg)[0], /propriétaire/);
+});
+
+const ISSUE_COMPLETE = `### Le problème et la valeur attendue
+
+Réserver une salle sans passer par l'accueil.
+
+### Dans le périmètre
+
+- voir les salles
+
+### Hors périmètre
+
+- le paiement
+
+### Scénarios métier
+
+Réserver une salle libre
+Étant donné que la salle Atlas est libre
+Quand je la réserve
+Alors elle apparaît dans mes réservations
+
+### Critères de recette
+
+- la réservation est visible
+
+### Contraintes
+
+aucune
+
+### Profil client
+
+Standard
+
+### Appétit : durée
+
+2 h
+
+### Appétit : coût IA
+
+15 $
+
+### Story map et maquettes
+
+_No response_`;
+
+test('Definition of Ready : une intention complète passe', () => {
+  const r = definitionOfReady(ISSUE_COMPLETE);
+  assert.deepEqual(r.manques, []);
+  assert.equal(r.ok, true);
+});
+
+test('Definition of Ready : une intention incomplète liste ce qui manque', () => {
+  const body = ISSUE_COMPLETE.replace('Quand je la réserve\n', '').replace('2 h', 'bientôt').replace('- le paiement', '_No response_');
+  const r = definitionOfReady(body);
+  assert.equal(r.ok, false);
+  assert.equal(r.manques.length, 3);
+  assert.ok(r.manques.some((m) => /Hors périmètre/.test(m)));
+  assert.ok(r.manques.some((m) => /Quand/.test(m)));
+  assert.ok(r.manques.some((m) => /durée/.test(m)));
+});
+
+test('durée et coût de l’appétit', () => {
+  assert.equal(parseDuree('2 h'), 120);
+  assert.equal(parseDuree('45 min'), 45);
+  assert.equal(parseDuree('1,5h'), 90);
+  assert.equal(parseDuree('demain'), null);
+  assert.equal(parseCout('15 $'), 15);
+  assert.equal(parseCout('7,5 USD'), 7.5);
+  assert.equal(parseCout('15 €'), null);
+});
+
+test('le formulaire porte tous les champs du contrat', () => {
+  const form = issueForm();
+  for (const id of ['probleme', 'dedans', 'dehors', 'scenarios', 'criteres', 'contraintes', 'profil', 'appetit_duree', 'appetit_cout', 'liens']) {
+    assert.match(form, new RegExp(`id: ${id}\\n`));
+  }
+});
+
+test('collectVideos rattache chaque vidéo à son scénario', () => {
+  const results = {
+    suites: [
+      {
+        suites: [
+          {
+            specs: [
+              { title: '[reservation/reserver-une-salle-libre] réserve', tests: [{ status: 'expected', results: [{ status: 'passed', attachments: [{ name: 'video', path: '/tmp/v1.webm' }] }] }] },
+              { title: 'sans identifiant', tests: [{ results: [{ status: 'passed', attachments: [{ name: 'video', path: '/tmp/v2.webm' }] }] }] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const v = collectVideos(results);
+  assert.equal(v.length, 1);
+  assert.equal(v[0].file, 'ok__reservation__reserver-une-salle-libre.webm');
+});
+
+test('le dossier montre les exceptions seulement si la liste n’est pas vide', () => {
+  const root = projet({ 'openspec/changes/x/specs/reservation/spec.md': DELTA, 'openspec/changes/x/intention.md': INTENTION });
+  const changes = [readChange(root, 'openspec/changes/x')];
+  const vide = { rouges: [], sensibles: [], dependances: [], migrations: [], budget: [] };
+  const sans = renderDossier({ changes, demo: { previewUrl: 'https://p', videos: [] }, exceptions: vide, curseur: 'jalons' });
+  assert.match(sans, /### 1\. Le changement/);
+  assert.match(sans, /\[reservation\/reserver-une-salle-libre\]/);
+  assert.doesNotMatch(sans, /Les exceptions/);
+  assert.match(sans, /à l'opérateur de décider/);
+  const avec = renderDossier({ changes, demo: { previewUrl: null, videos: [] }, exceptions: { ...vide, sensibles: [{ raison: 'Authentification', files: ['a'] }] }, curseur: 'tout-automatique' });
+  assert.match(avec, /### 3\. Les exceptions \(1\)/);
+  assert.match(avec, /questions-réponses avec un expert/);
+});
+
+test('curseur : deux niveaux, des portes différentes', () => {
+  assert.deepEqual(portes('tout-automatique'), { validationIntention: false, decisionFusion: false, approbationProduction: false });
+  assert.equal(portes('jalons').approbationProduction, true);
+  assert.throws(() => loadConfig('.', '{"curseur":"exceptions"}'), /inconnu/);
+});
+
+test('ruleset : contrôles requis, CodeQL, squash seulement', () => {
+  const r = ruleset(CONTROLES_REQUIS);
+  const types = r.rules.map((x) => x.type);
+  assert.deepEqual(types, ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks', 'code_scanning']);
+  assert.equal(r.rules[3].parameters.required_status_checks.length, CONTROLES_REQUIS.length);
+});
+
+test('les jobs du socle correspondent aux contrôles requis', () => {
+  const socle = readFileSync(join(KIT, '.github/workflows/socle.yml'), 'utf8');
+  const jobs = [...socle.matchAll(/^  ([a-z-]+):\n    (?:if|needs|runs-on)/gm)].map((m) => `socle / ${m[1]}`);
+  for (const c of CONTROLES_REQUIS.filter((c) => c.startsWith('socle /'))) assert.ok(jobs.includes(c), `job manquant : ${c}`);
+});
