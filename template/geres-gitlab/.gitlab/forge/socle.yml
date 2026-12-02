@@ -1,0 +1,126 @@
+# Le socle de contrôles de forge-kit (KIT_REF) et le dossier de preuves, pour GitLab CI.
+# Fichier géré : ne pas le modifier, `npx forge sync` le regénère à chaque montée de version.
+# Inclus par .gitlab-ci.yml. Il devient bloquant quand le projet exige un pipeline réussi avant la fusion.
+# Les outils viennent de la version du kit installée par le projet (npx forge), aucun include distant.
+
+variables:
+  GIT_DEPTH: '0'
+  OPENSPEC_TELEMETRY: '0'
+  DO_NOT_TRACK: '1'
+
+# Les contrôles tournent sur chaque merge request et sur la branche par défaut.
+.forge-git:
+  stage: test
+  image: node:26-bookworm
+  interruptible: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    # La branche cible sert de base aux comparaisons (fichiers modifiés, commits de la revue).
+    - if [ -n "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]; then git fetch -q origin "+refs/heads/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME:refs/remotes/origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"; fi
+
+.forge:
+  extends: .forge-git
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  before_script:
+    - !reference [.forge-git, before_script]
+    - npm ci --ignore-scripts --cache .npm --prefer-offline
+
+socle:typage:
+  extends: .forge
+  script:
+    - npm run typecheck
+
+socle:lint:
+  extends: .forge
+  script:
+    - npm run lint
+
+socle:format:
+  extends: .forge
+  script:
+    - npm run format:check
+
+socle:tests:
+  extends: .forge
+  script:
+    - npm run test:coverage
+  artifacts:
+    when: always
+    paths: [coverage/lcov.info]
+    expire_in: 7 days
+
+socle:qualite:
+  extends: .forge
+  needs: ['socle:tests']
+  script:
+    # diff-cover s'exécute par pipx.
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends pipx > /dev/null
+    - npx forge qualite
+
+socle:secrets:
+  extends: .forge-git
+  script:
+    - curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+    - echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+    - tar -xzf gitleaks.tgz gitleaks
+    - |
+      if [ -n "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]; then
+        RANGE="origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME..HEAD"
+      elif [ -n "$CI_COMMIT_BEFORE_SHA" ] && [ "$CI_COMMIT_BEFORE_SHA" != 0000000000000000000000000000000000000000 ]; then
+        RANGE="$CI_COMMIT_BEFORE_SHA..HEAD"
+      else
+        RANGE="HEAD"
+      fi
+    - ./gitleaks git --log-opts="$RANGE" --redact --no-banner --exit-code 1 .
+
+socle:dependances:
+  extends: .forge
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    # Toutes les dépendances, pas seulement les nouvelles ; les licences ne sont pas encore vérifiées sur GitLab.
+    - npm audit --audit-level=moderate
+
+socle:specs:
+  extends: .forge
+  script:
+    - V=$(node -p "require('./package.json').devDependencies['@fission-ai/openspec']")
+    - npx --yes "@fission-ai/openspec@$V" validate --all --strict --no-interactive
+    - npx forge changements
+
+socle:scenarios:
+  extends: .forge
+  script:
+    - npx forge scenarios --list
+
+socle:tracabilite:
+  extends: .forge
+  script:
+    - npx forge trailers
+
+socle:proprietaire:
+  extends: .forge
+  script:
+    - npx forge proprietaire
+
+socle:gabarit:
+  extends: .forge
+  script:
+    - npx forge sync --verifier
+
+# Le dossier de preuves, publié en note de la merge request une fois les contrôles terminés,
+# qu'ils soient verts ou rouges. Il demande la variable masquée FORGE_GITLAB_TOKEN (droit api) ;
+# sans elle, il reste dans le journal du job.
+dossier:
+  extends: .forge
+  stage: .post
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: always
+  script:
+    - npx forge dossier

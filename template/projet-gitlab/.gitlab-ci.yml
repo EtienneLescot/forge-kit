@@ -1,0 +1,13 @@
+# Le pipeline du projet. Ce fichier appartient au projet : ses propres jobs (build, déploiement) se déclarent ici.
+# Le socle de forge-kit vient d'un fichier géré, que `npx forge sync` met à jour.
+
+# Une merge request ouverte : un seul pipeline, celui de la merge request.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+include:
+  - local: .gitlab/forge/socle.yml

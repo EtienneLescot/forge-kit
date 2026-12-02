@@ -111,11 +111,12 @@ test('un seul changement actif par exigence', () => {
   assert.match(c[0], /Réserver un créneau/);
 });
 
-test('trailers : les quatre sont exigés, Forge-Human est un identifiant GitHub', () => {
+test('trailers : les quatre sont exigés, Forge-Human est un identifiant GitHub ou GitLab', () => {
   const ok = 'feat: x\n\nForge-CLI: claude-code\nForge-Model: m\nForge-Human: @etienne\nForge-Session: abc';
   assert.deepEqual(checkMessage(ok), []);
   assert.match(checkMessage('feat: x')[0], /Forge-CLI, Forge-Model, Forge-Human, Forge-Session/);
-  assert.match(checkMessage(ok.replace('@etienne', 'Etienne'))[0], /identifiant GitHub/);
+  assert.match(checkMessage(ok.replace('@etienne', 'Etienne'))[0], /identifiant GitHub ou GitLab/);
+  assert.deepEqual(checkMessage(ok.replace('@etienne', '@etienne.lescot_ext')), []);
 });
 
 test("propriétaire : le code ne change pas sans changement, le changement déclare son propriétaire", () => {
