@@ -16,6 +16,7 @@ Le kit démarre sans aucun fournisseur en dehors de GitHub. Il ne demande ni com
 ## 2. Le poste de l'opérateur
 
 - Node.js 24 ou plus, et Git.
+- [mise](https://mise.jdx.dev), qui installe les outils du projet et du socle aux versions déclarées : `mise install` à la racine du projet. Voir l'[ADR 0002](adr/0002-outils-par-mise.md).
 - **L'agent de mise en service** tourne dans un terminal, depuis le dossier du projet :
 
   ```bash
