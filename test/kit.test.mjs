@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slug } from '../lib/util.mjs';
+import { ligneWindows, slug } from '../lib/util.mjs';
 import { parseDelta, readChange, scenarioIds, changesTouched } from '../lib/openspec.mjs';
 import { definitionOfReady, issueForm, parseDuree, parseCout } from '../lib/intention.mjs';
 import { conflicts } from '../lib/commands/changements.mjs';
@@ -61,6 +61,12 @@ curseur: jalons
 
 10 $
 `;
+
+test('Windows : la ligne de commande de npx garde chaque argument entier', () => {
+  assert.equal(ligneWindows('npx', ['--no-install', 'openspec', 'init', '--tools', 'claude']), 'npx --no-install openspec init --tools claude');
+  assert.equal(ligneWindows('npx', ['openspec', 'new', 'change', 'un nom']), 'npx openspec new change "un nom"');
+  assert.equal(ligneWindows('npm', ['run', 'a&b']), 'npm run "a&b"');
+});
 
 test('slug : minuscules, sans accents, tirets', () => {
   assert.equal(slug('Réserver une salle libre !'), 'reserver-une-salle-libre');
