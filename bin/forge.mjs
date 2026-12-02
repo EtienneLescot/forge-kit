@@ -31,7 +31,8 @@ Environnement local :
   forge retour-arriere [--version sha]  remet en service la version précédente
 
 Installation :
-  forge init [dossier]         installe le kit dans un projet
+  forge init [dossier] [--extends paquet]  installe le kit, et une distribution par-dessus
+  forge sync [--verifier]      regénère les fichiers gérés (ou vérifie qu'ils sont conformes)
   forge plateforme             étiquettes, environnements et ruleset sur GitHub
   forge formulaire             affiche le formulaire d'issue généré du contrat
   forge session                hook de démarrage de session (CLI)
@@ -55,6 +56,7 @@ const COMMANDES = {
   'mesure-operateur': () => import('../lib/commands/mesure.mjs').then((m) => m.operateur),
   mesure: () => import('../lib/commands/mesure.mjs').then((m) => m.run),
   init: () => import('../lib/commands/init.mjs').then((m) => m.run),
+  sync: () => import('../lib/commands/sync.mjs').then((m) => m.run),
   plateforme: () => import('../lib/commands/plateforme.mjs').then((m) => m.run),
   session: () => import('../lib/commands/session.mjs').then((m) => m.run),
   'trailer-hook': () => import('../lib/commands/session.mjs').then((m) => m.trailerHook),

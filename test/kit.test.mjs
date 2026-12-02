@@ -303,7 +303,7 @@ test('un commit lancé depuis Claude Code porte la session en cours, pas une not
 });
 
 test('les règles OpenSpec du gabarit sont entre guillemets, sans quoi YAML lit « : » comme une clé', () => {
-  const texte = readFileSync(join(KIT, 'template/openspec/config.yaml'), 'utf8');
+  const texte = readFileSync(join(KIT, 'template/projet/openspec/config.yaml'), 'utf8');
   const regles = texte.slice(texte.indexOf('\nrules:')).split('\n').filter((l) => /^\s+- /.test(l));
   assert.ok(regles.length >= 6);
   for (const l of regles) assert.match(l, /^\s+- ".*"$/, l);

@@ -263,3 +263,25 @@ jobs:
           node-version: ${{ inputs.node-version }}
       - name: Propriétaire déclaré et intention rattachée
         run: node .forge-kit/bin/forge.mjs proprietaire
+
+  gabarit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      # Les distributions déclarées par « extends » viennent des dépendances du projet.
+      - run: npm ci --ignore-scripts
+      - name: Fichiers gérés conformes au kit et aux distributions
+        run: node .forge-kit/bin/forge.mjs sync --verifier --ref "${{ inputs.kit-ref }}"
