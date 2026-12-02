@@ -51,6 +51,7 @@ Chaque contrôle est un job d'un workflow réutilisable, rendu bloquant par le r
 | `scenarios` | Chaque scénario ajouté ou modifié est cité par au moins un test |
 | `tracabilite` | Chaque commit porte les trailers `Forge-CLI`, `Forge-Model`, `Forge-Human`, `Forge-Session` |
 | `proprietaire` | Le changement déclare son propriétaire et son intention ; le code ne change pas sans changement |
+| `gabarit` | Les fichiers gérés sont conformes au kit et aux distributions installés : aucun n'a été modifié à la main |
 | `e2e` | Les scénarios E2E passent sur la preview, démarrée dans le runner avec un PostgreSQL éphémère |
 
 **La convention des scénarios** : un test cite un scénario par son identifiant entre crochets dans son titre, par exemple `[reservation/reserver-une-salle-libre]`. L'identifiant est formé du chemin de la capacité et du nom du scénario, en minuscules, sans accents. `npx forge scenarios --list` les affiche.
@@ -60,12 +61,31 @@ Chaque contrôle est un job d'un workflow réutilisable, rendu bloquant par le r
 Voir [docs/prerequis.md](docs/prerequis.md).
 
 ```bash
-npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.2.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
-npx forge init --ref v0.2.0
+npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.3.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
+npx forge init
 npx forge plateforme
 ```
 
 Le projet fournit les scripts `typecheck`, `lint`, `format:check`, `test:coverage`, `build` et `verifier`, un script `migrate.mjs` et une route de santé `/api/sante`. L'application de référence [forge-resa](https://github.com/EtienneLescot/forge-resa) montre un projet complet.
+
+**Monter de version** : changer la version de la dépendance, lancer `npx forge sync`, committer le résultat.
+
+## Les fichiers gérés et les distributions
+
+Le kit installe deux sortes de fichiers :
+- **les fichiers gérés** (workflows appelants, hooks, règles et skills du kit, modèle de PR, formulaire d'intention) : `npx forge sync` les regénère à chaque montée de version. Ils ne se modifient pas à la main, et le contrôle `gabarit` le vérifie. La liste et les empreintes sont dans `forge.geres.json` ;
+- **les fichiers du projet** (`forge.config.json`, `rulesync.jsonc`, `openspec/config.yaml`) : copiés une seule fois par `npx forge init`, puis le projet les possède.
+
+Une organisation peut publier une **distribution** du kit : un paquet npm qui dépend de forge-kit et déclare dans son `package.json` :
+
+```json
+{ "forge": { "preset": "preset.json", "gabarit": "gabarit" } }
+```
+
+- `preset.json` donne les réglages par défaut de l'organisation, au format de `forge.config.json` ;
+- `gabarit/geres/` et `gabarit/projet/` ajoutent ou remplacent des fichiers du kit, selon les mêmes règles.
+
+Le projet la déclare avec `"extends": "nom-de-la-distribution"` dans `forge.config.json`, ou l'installe d'emblée avec `npx forge init --extends nom-de-la-distribution`. Les couches s'empilent dans l'ordre : le kit, puis chaque distribution, puis le projet. Pour la configuration, les objets se fusionnent, et les tableaux et les valeurs simples sont remplacés. Le choix est expliqué dans l'[ADR 0001](docs/adr/0001-fichiers-geres-et-couches.md).
 
 ## Sécurité des workflows publics
 

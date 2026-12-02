@@ -25,6 +25,7 @@ Personne ne lit le code de ce projet. L'opérateur travaille sur l'intention, la
 - **Les commits suivent Conventional Commits.** Le hook Git ajoute les trailers `Forge-CLI`, `Forge-Model`, `Forge-Human` et `Forge-Session` ; ne les retire pas.
 - **Ne contourne jamais un contrôle.** Pas de `eslint-disable`, de `@ts-ignore`, de test sauté, de seuil abaissé ni de `--no-verify`. Si un contrôle te semble faux, dis-le à l'opérateur.
 - **Ne modifie jamais `intention.md`** dans un changement : c'est la copie figée qui sert de référence.
+- **Ne modifie jamais un fichier géré**, c'est-à-dire listé dans `forge.geres.json`. Il vient du kit ou d'une distribution et sera écrasé à la prochaine montée de version. Pour le changer, il faut changer le kit ou la distribution, puis lancer `npx forge sync`.
 - **Ne touche ni aux secrets, ni aux workflows de CI, ni au curseur** sans une demande explicite de l'opérateur.
 - **N'utilise jamais `pull_request_target`.**
 
@@ -34,6 +35,7 @@ Personne ne lit le code de ce projet. L'opérateur travaille sur l'intention, la
 |---|---|
 | `npm run verifier` | Les contrôles du socle sur le poste : typage, lint, format, tests, spec, scénarios |
 | `npx forge curseur` | Le niveau du curseur et les portes actives |
+| `npx forge sync` | Regénère les fichiers gérés après une montée de version du kit ou d'une distribution |
 | `npx forge scenarios --list` | Les identifiants de scénarios à citer dans les tests |
 | `npx openspec validate --all --strict` | La validation stricte de la spec |
 | `npx forge essayer <PR>` | Essayer une PR sur le poste, avec une base en mémoire |
