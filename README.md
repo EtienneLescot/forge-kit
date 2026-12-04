@@ -87,6 +87,19 @@ Une organisation peut publier une **distribution** du kit : un paquet npm qui d�
 
 Le projet la déclare avec `"extends": "nom-de-la-distribution"` dans `forge.config.json`, ou l'installe d'emblée avec `npx forge init --extends nom-de-la-distribution`. Les couches s'empilent dans l'ordre : le kit, puis chaque distribution, puis le projet. Pour la configuration, les objets se fusionnent, et les tableaux et les valeurs simples sont remplacés. Le choix est expliqué dans l'[ADR 0001](docs/adr/0001-fichiers-geres-et-couches.md).
 
+## Les plateformes
+
+Les commandes parlent à la plateforme par un adaptateur commun, GitHub ou GitLab. La plateforme se déduit, dans l'ordre, de la variable `FORGE_PLATEFORME`, de la CI en cours, de la clé `plateforme` de `forge.config.json`, puis de l'adresse du dépôt `origin`.
+
+| | GitHub | GitLab |
+|---|---|---|
+| Intention et Definition of Ready (`forge dor`) | À chaque modification de l'issue | Avec `--issue <numéro>` : la CI de GitLab ne se déclenche pas sur une issue |
+| `forge demarrer`, `forge dossier`, `forge mesure-operateur` | Oui | Oui, sur la merge request |
+| `forge local`, `essayer`, `publier`, `retour-arriere`, `mesure`, `plateforme` | Oui | Pas encore |
+| Workflows du socle | GitHub Actions | À venir |
+
+Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en CI, dans la variable masquée `FORGE_GITLAB_TOKEN`, faute de quoi `CI_JOB_TOKEN` ne permet que la lecture. Une instance autre que gitlab.com se déclare avec `FORGE_GITLAB_URL`.
+
 ## Sécurité des workflows publics
 
 - Aucun `pull_request_target` : le code d'une PR ne s'exécute jamais avec des secrets du dépôt.
