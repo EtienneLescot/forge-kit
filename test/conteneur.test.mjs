@@ -230,3 +230,40 @@ test('le déploiement lit les variables de la porte, et seule la migration reço
   assert.match(migration[0], /--env-file production\.env --env-file migration\.env/);
   for (const r of runs.filter((r) => !r.includes('$MIGRATE'))) assert.doesNotMatch(r, /migration\.env/, `l'application ne reçoit pas migration.env : ${r}`);
 });
+
+test('chaque docker push vers le registre est réessayé : trois essais, après 10 s puis 30 s', async () => {
+  const { mkdtempSync, readFileSync, writeFileSync, chmodSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const texte = readFileSync(DEPLOIEMENT, 'utf8');
+  const etape = texte.slice(texte.indexOf("- name: Publier l'image sur le registre de GitHub"), texte.indexOf('- name: Préparer l'));
+  assert.equal([...etape.matchAll(/^\s+docker push /gm)].length, 1, 'un seul docker push, dans la fonction de réessai');
+  assert.match(etape, /^\s+pousser "\$REF"$/m);
+  assert.match(etape, /^\s+pousser "\$image:production"$/m);
+  const fonction = /^( *)pousser\(\) \{\n[\s\S]*?\n\1\}\n/m.exec(etape);
+  assert.ok(fonction, 'la fonction pousser est introuvable');
+  const corps = fonction[0].replace(new RegExp(`^${fonction[1]}`, 'gm'), '');
+
+  // Un faux docker qui refuse les N premiers envois, et un sleep qui note l'attente au lieu d'attendre.
+  const dossier = mkdtempSync(join(tmpdir(), 'forge-push-'));
+  writeFileSync(
+    join(dossier, 'docker'),
+    '#!/usr/bin/env bash\nn=$(cat "$DOSSIER/essais" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$DOSSIER/essais"\n[ "$n" -gt "$REFUS" ] || { echo "denied" >&2; exit 1; }\n',
+  );
+  chmodSync(join(dossier, 'docker'), 0o755);
+  const pousser = (refus) => {
+    spawnSync('rm', ['-f', join(dossier, 'essais')]);
+    return spawnSync('bash', ['-c', `set -e\nsleep() { echo "attente $1"; }\n${corps}\npousser ghcr.io/o/r:production`], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${dossier}:${process.env.PATH}`, DOSSIER: dossier, REFUS: String(refus) },
+    });
+  };
+  const apresDeuxRefus = pousser(2);
+  assert.equal(apresDeuxRefus.status, 0, apresDeuxRefus.stderr);
+  assert.deepEqual(apresDeuxRefus.stdout.match(/attente \d+/g), ['attente 10', 'attente 30']);
+  assert.equal(apresDeuxRefus.stdout.match(/::warning title=Registre::/g).length, 2);
+  const toujoursRefuse = pousser(9);
+  assert.notEqual(toujoursRefuse.status, 0);
+  assert.equal(readFileSync(join(dossier, 'essais'), 'utf8').trim(), '3');
+  assert.match(toujoursRefuse.stdout, /::error title=Registre::docker push ghcr\.io\/o\/r:production refusé après 3 essais\./);
+});

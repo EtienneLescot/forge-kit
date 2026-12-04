@@ -260,15 +260,30 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$ACTEUR" --password-stdin
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # Le premier envoi d'un paquet tout neuf peut se voir refuser son manifeste (« denied ») le temps
+          # que le registre rattache le paquet au dépôt : trois essais, après 10 s puis 30 s.
+          pousser() {
+            local essai=1
+            for attente in 10 30 ''; do
+              docker push "$1" && return 0
+              if [ -z "$attente" ]; then
+                echo "::error title=Registre::docker push $1 refusé après $essai essais."
+                return 1
+              fi
+              echo "::warning title=Registre::docker push $1 : essai $essai refusé, nouvel essai dans $attente s."
+              sleep "$attente"
+              essai=$((essai + 1))
+            done
+          }
           if [ "$RETOUR" = "true" ]; then
             REF="$image:$VERSION"
             docker pull "$REF"
             echo "Retour arrière vers \`$REF\`" >> "$GITHUB_STEP_SUMMARY"
           else
-            docker push "$REF"
+            pousser "$REF"
           fi
           docker tag "$REF" "$image:production"
-          docker push "$image:production"
+          pousser "$image:production"
           # Ce qui tourne est désigné par son empreinte : exactement l'image prouvée.
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$REF")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
