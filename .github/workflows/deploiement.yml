@@ -273,11 +273,16 @@ jobs:
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$REF")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Image en service : \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: Préparer l'environnement de production (secrets ou simulation)
+      # Les secrets et les variables de l'environnement de la porte, filtrés par forge.config.json :
+      # production.env pour l'application ; migration.env, en plus, pour la seule commande de migration.
+      - name: Préparer l'environnement de production (secrets et variables de la porte, ou simulation)
         id: prod
         env:
           FORGE_SECRETS_JSON: ${{ toJSON(secrets) }}
+          FORGE_VARIABLES_JSON: ${{ toJSON(vars) }}
         run: node .forge-kit/bin/forge.mjs production
+      # Un adaptateur d'hébergeur passera production.env à l'application, et production.env puis migration.env
+      # à la seule migration, comme l'hébergeur simulé ci-dessous.
       - name: Brancher l'hébergeur réel
         if: steps.cfg.outputs.conteneur_hebergeur != 'simule'
         env:
@@ -297,7 +302,9 @@ jobs:
           SANTE: ${{ steps.cfg.outputs.conteneur_sante }}
         run: |
           grep -q '^DATABASE_URL=' production.env || echo "DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" >> production.env
-          if [ -n "$MIGRATE" ]; then docker run --rm --network host --env-file production.env "$REF" $MIGRATE; fi
+          # La migration reçoit aussi ses propres secrets (conteneur.migration.secrets) ; l'application, jamais.
+          if [ -n "$MIGRATE" ]; then docker run --rm --network host --env-file production.env --env-file migration.env "$REF" $MIGRATE; fi
+          rm -f migration.env
           docker run -d --name application --network host --env-file production.env "$REF"
           curl -fsS --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$PORT$SANTE"
           echo "Application en service sur l'hébergeur simulé : santé \`$SANTE\` verte." >> "$GITHUB_STEP_SUMMARY"
