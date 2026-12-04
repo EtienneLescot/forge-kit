@@ -20,3 +20,21 @@ jobs:
     permissions:
       contents: read
       deployments: write
+
+  # En conteneur : remettre en service une image déjà publiée, après la porte du curseur, avec les secrets de la porte.
+  conteneur:
+    uses: EtienneLescot/forge-kit/.github/workflows/deploiement.yml@KIT_REF
+    with:
+      kit-ref: KIT_REF
+      retour: true
+      version: ${{ inputs.version }}
+    secrets: inherit
+    permissions:
+      contents: read
+      deployments: write
+      pages: write
+      id-token: write
+      packages: write
+      actions: read
+      issues: write
+      pull-requests: write
