@@ -412,3 +412,33 @@ test('les prérequis disent comment donner le jeton GitLab à Git et à forge', 
   assert.match(doc, /password=\$GITLAB_TOKEN/);
   assert.match(doc, /git config forge\.human @nom/);
 });
+
+test('la démo filmée a ses déclarations TypeScript, déclarées dans exports, et chaque export y est typé', async () => {
+  const { createRequire } = await import('node:module');
+  const { symlinkSync } = await import('node:fs');
+  const manifeste = JSON.parse(readFileSync(join(KIT, 'package.json'), 'utf8'));
+  assert.deepEqual(manifeste.exports['./lib/demo.mjs'], { types: './lib/demo.d.mts', default: './lib/demo.mjs' });
+  assert.equal(Object.keys(manifeste.exports['./lib/demo.mjs'])[0], 'types', 'la condition types passe en premier');
+
+  // Les exports de lib/demo.mjs, lus dans sa source (Playwright n'est pas une dépendance du kit).
+  const source = readFileSync(join(KIT, 'lib/demo.mjs'), 'utf8');
+  const exportes = new Set([
+    ...[...source.matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]),
+    ...[...source.matchAll(/^export \{([^}]+)\}/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim())),
+  ]);
+  const types = readFileSync(join(KIT, 'lib/demo.d.mts'), 'utf8');
+  const declares = new Set([
+    ...[...types.matchAll(/^export declare (?:const|function) (\w+)/gm)].map((m) => m[1]),
+    ...[...types.matchAll(/^export \{([^}]+)\} from/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim())),
+  ]);
+  assert.deepEqual([...declares].sort(), [...exportes].sort());
+
+  // Les chemins profonds restent importables par Node : exports n'en ferme aucun.
+  const projetNode = projet({ 'package.json': '{"type":"module"}' });
+  mkdirSync(join(projetNode, 'node_modules'));
+  symlinkSync(KIT, join(projetNode, 'node_modules/forge-kit'), 'dir');
+  const require = createRequire(join(projetNode, 'package.json'));
+  for (const chemin of ['lib/demo.mjs', 'lib/narration.mjs', 'bin/forge.mjs', 'package.json']) {
+    assert.equal(require.resolve(`forge-kit/${chemin}`), join(KIT, chemin));
+  }
+});
