@@ -229,6 +229,8 @@ test('le déploiement lit les variables de la porte, et seule la migration reço
   assert.equal(migration.length, 1);
   assert.match(migration[0], /--env-file production\.env --env-file migration\.env/);
   for (const r of runs.filter((r) => !r.includes('$MIGRATE'))) assert.doesNotMatch(r, /migration\.env/, `l'application ne reçoit pas migration.env : ${r}`);
+  // Le job de la mise en service lit ses réglages sans les variables de la preview.
+  assert.doesNotMatch(texte, /forge\.mjs config --env-preview/);
 });
 
 test('chaque docker push vers le registre est réessayé : trois essais, après 10 s puis 30 s', async () => {

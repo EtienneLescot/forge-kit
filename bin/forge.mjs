@@ -48,7 +48,8 @@ Installation :
   forge sync [--verifier]      regénère les fichiers gérés (ou vérifie qu'ils sont conformes)
   forge plateforme             étiquettes, environnements et ruleset sur GitHub
   forge formulaire             affiche le formulaire d'issue généré du contrat
-  forge config [--shell]       les réglages lus par la CI (mise en service, preview, site)
+  forge config [--shell] [--env-preview]  les réglages lus par la CI (mise en service, preview, site) ;
+                               --env-preview : les variables de la preview rejoignent le job (preview seule)
   forge session                hook de démarrage de session (CLI)
   forge trailer-hook FICHIER   hook Git prepare-commit-msg
 `;

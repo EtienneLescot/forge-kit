@@ -74,9 +74,10 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
-      - name: Lire les réglages de la forge
+      - name: Lire les réglages de la forge, et les variables de la preview (preview.env)
         id: cfg
-        run: node .forge-kit/bin/forge.mjs config
+        # --env-preview : les variables de la preview rejoignent l'environnement de ce job, et de lui seul.
+        run: node .forge-kit/bin/forge.mjs config --env-preview
       - run: npm ci --ignore-scripts
       - name: Construire l'application
         env:
