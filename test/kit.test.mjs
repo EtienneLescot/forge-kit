@@ -11,8 +11,9 @@ import { conflicts } from '../lib/commands/changements.mjs';
 import { checkMessage } from '../lib/commands/trailers.mjs';
 import { check as checkOwner } from '../lib/commands/proprietaire.mjs';
 import { citations } from '../lib/commands/scenarios.mjs';
-import { collectVideos } from '../lib/commands/videos.mjs';
-import { renderDossier } from '../lib/dossier.mjs';
+import { collectPreuves, collectVideos } from '../lib/commands/videos.mjs';
+import { preuvesParScenario } from '../lib/commands/dossier.mjs';
+import { renderDemo, renderDossier } from '../lib/dossier.mjs';
 import { loadConfig, portes } from '../lib/config.mjs';
 import { ruleset, CONTROLES_REQUIS } from '../lib/commands/plateforme.mjs';
 
@@ -229,6 +230,35 @@ test('collectVideos rattache chaque vidéo à son scénario', () => {
   const v = collectVideos(results);
   assert.equal(v.length, 1);
   assert.equal(v[0].file, 'ok__reservation__reserver-une-salle-libre.webm');
+});
+
+test('collectPreuves range aussi la capture de fin de chaque scénario', () => {
+  const pieces = [
+    { name: 'video', path: '/tmp/v.webm' },
+    { name: 'screenshot', path: '/tmp/s.png' },
+    { name: 'trace', path: '/tmp/t.zip' },
+  ];
+  const results = { suites: [{ specs: [{ title: '[rapport/afficher-le-total] affiche', tests: [{ status: 'unexpected', results: [{ status: 'failed', attachments: pieces }] }] }] }] };
+  assert.deepEqual(collectPreuves(results).map((p) => p.file), ['ko__rapport__afficher-le-total.webm', 'ko__rapport__afficher-le-total.png']);
+});
+
+test('le dossier regroupe vidéo et capture par scénario, et les intègre quand la plateforme le permet', () => {
+  const ids = new Map([['rapport/afficher-le-total', 'Afficher le total']]);
+  const artefacts = [
+    { nom: 'ok__rapport__afficher-le-total.png', url: '/uploads/a/c.png', integre: true },
+    { nom: 'ok__rapport__afficher-le-total.webm', url: '/uploads/b/v.webm', integre: true },
+    { nom: 'ko__autre__scenario.webm', url: '/uploads/c/v.webm', integre: true },
+    { nom: 'preuves-e2e', url: 'ignoré' },
+  ];
+  const videos = preuvesParScenario(artefacts, ids);
+  assert.deepEqual(videos.map((v) => v.id), ['rapport/afficher-le-total', 'autre/scenario']);
+  assert.deepEqual(videos[0], { id: 'rapport/afficher-le-total', ok: true, title: 'Afficher le total', inChange: true, integre: true, capture: '/uploads/a/c.png', url: '/uploads/b/v.webm' });
+  const integre = renderDemo({ previewUrl: null, videos, essayer: null });
+  assert.match(integre, /Preview éphémère/);
+  assert.match(integre, /#### ✅ `\[rapport\/afficher-le-total\]` Afficher le total\n\n!\[Capture du scénario rapport\/afficher-le-total\]\(\/uploads\/a\/c\.png\)\n\n!\[Vidéo du scénario rapport\/afficher-le-total\]\(\/uploads\/b\/v\.webm\)/);
+  assert.match(integre, /#### ❌ `\[autre\/scenario\]`/);
+  const liens = renderDemo({ previewUrl: null, videos: [{ id: 'a/b', ok: true, title: 'T', url: 'https://v', capture: 'https://c' }], essayer: 'npx forge essayer 3' });
+  assert.match(liens, /- ✅ `\[a\/b\]` T — \[vidéo\]\(https:\/\/v\) · \[capture\]\(https:\/\/c\)/);
 });
 
 test('le dossier montre les exceptions seulement si la liste n’est pas vide', () => {

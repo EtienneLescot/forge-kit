@@ -116,12 +116,15 @@ Les commandes parlent à la plateforme par un adaptateur commun, GitHub ou GitLa
 | `forge local`, `essayer`, `publier`, `retour-arriere`, `mesure`, `plateforme` | Oui | Pas encore |
 | Le socle | GitHub Actions, rendu bloquant par le ruleset | GitLab CI : `.gitlab/forge/socle.yml`, inclus en `local:` par le `.gitlab-ci.yml` du projet |
 | Le modèle d'intention | Formulaire d'issue | Modèle d'issue en Markdown, `.gitlab/issue_templates/Intention.md` |
+| La démo (preview et E2E) | Une vidéo par scénario, en artefact lié depuis le dossier | Une capture et une vidéo par scénario, affichées dans la note de la merge request |
 
-Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en CI, dans la variable masquée `FORGE_GITLAB_TOKEN`, faute de quoi `CI_JOB_TOKEN` ne permet que la lecture. Une instance autre que gitlab.com se déclare avec `FORGE_GITLAB_URL`.
+Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en CI, dans la variable masquée `FORGE_GITLAB_TOKEN`, faute de quoi `CI_JOB_TOKEN` ne permet que la lecture. Ce jeton de CI publie le dossier : il lit le projet, ses merge requests et ses pipelines, écrit des notes et dépose des fichiers (un jeton à grain fin limité au projet suffit). Une instance autre que gitlab.com se déclare avec `FORGE_GITLAB_URL`.
 
 **Installer le kit sur un projet GitLab** : `npx forge init --plateforme gitlab` (la plateforme se déduit aussi de l'adresse de `origin`). Le `.gitlab-ci.yml` appartient au projet et inclut le socle, qui est un fichier géré. Puis, dans les réglages du projet : protéger `main`, exiger un pipeline réussi avant la fusion, et ajouter la variable masquée `FORGE_GITLAB_TOKEN` pour publier le dossier de preuves.
 
-Sur GitLab, `forge dependances` ne bloque que les failles introduites par la merge request : il audite le verrou de la branche cible et celui de la MR, sans rien installer, et signale sans bloquer celles qui existaient déjà. Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub), le contrôle des licences des nouvelles dépendances, la preview et les E2E.
+Sur GitLab, `forge dependances` ne bloque que les failles introduites par la merge request : il audite le verrou de la branche cible et celui de la MR, sans rien installer, et signale sans bloquer celles qui existaient déjà. Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub) et le contrôle des licences des nouvelles dépendances.
+
+**La démo sur GitLab** : le job `preview:e2e` tourne sur chaque merge request d'un projet qui a une configuration Playwright (`playwright.config.*`). Il construit et démarre l'application dans le job, avec un PostgreSQL éphémère, d'après les commandes de `forge config`, puis joue les scénarios E2E sur `BASE_URL`. La configuration Playwright du projet active `video: 'on'` et `screenshot: 'on'`. Le job du dossier reçoit les preuves en artefact, les dépose sur le projet et les affiche dans la note : la capture de fin, puis la vidéo, pour chaque scénario.
 
 ## Sécurité des workflows publics
 
