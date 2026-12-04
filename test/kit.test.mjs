@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { ligneWindows, slug } from '../lib/util.mjs';
 import { parseDelta, readChange, scenarioIds, changesTouched } from '../lib/openspec.mjs';
 import { definitionOfReady, issueForm, parseDuree, parseCout } from '../lib/intention.mjs';
@@ -320,4 +321,46 @@ test('essayer crée son dossier avant d’y écrire et reste au premier plan', (
   const source = readFileSync(join(KIT, 'lib/commands/essayer.mjs'), 'utf8');
   assert.ok(source.indexOf('mkdirSync(etat') < source.indexOf('preparerVersion('));
   assert.match(source, /setInterval/);
+});
+
+test('sur GitLab, le dossier parle de MR et ne propose pas forge essayer, réservé à GitHub', () => {
+  const vide = { rouges: [], sensibles: [], dependances: [], migrations: [], budget: [] };
+  const github = renderDossier({ changes: [], demo: { videos: [], numero: 7 }, exceptions: vide, curseur: 'jalons' });
+  assert.match(github, /Essayer la PR sur votre poste : `npx forge essayer 7`/);
+  assert.match(github, /en fusionnant la PR/);
+  const gitlab = renderDossier({ changes: [], demo: { videos: [], numero: 7 }, exceptions: vide, curseur: 'jalons', plateforme: 'gitlab' });
+  assert.doesNotMatch(gitlab, /essayer/i);
+  assert.doesNotMatch(gitlab, /\bPR\b/);
+  assert.match(gitlab, /cette MR ne modifie pas/);
+  assert.match(gitlab, /Pas de preview pour cette MR/);
+  assert.match(gitlab, /en fusionnant la MR/);
+});
+
+test('propriétaire : un identifiant GitLab avec point ou tiret bas est admis, le message ne cite pas que GitHub', () => {
+  const cfg = loadConfig(projet({}));
+  const avec = (owner) => projet({ 'openspec/changes/x/intention.md': INTENTION.replace('"@etienne"', `"${owner}"`) });
+  assert.deepEqual(checkOwner(avec('@jean.dupont_ext'), ['openspec/changes/x/proposal.md'], cfg), []);
+  const [probleme] = checkOwner(avec('Etienne'), ['openspec/changes/x/proposal.md'], cfg);
+  assert.match(probleme, /identifiant GitHub ou GitLab comme @nom \(lu : Etienne\)/);
+});
+
+test('session : sans forge.human, l’identifiant vient de l’adaptateur de la plateforme, sans glab', async () => {
+  const { human } = await import('../lib/commands/session.mjs');
+  const depot = projet({});
+  execFileSync('git', ['init', '-q'], { cwd: depot });
+  const adaptateur = async () => ({ utilisateur: async () => '@jean.dupont' });
+  assert.equal(await human({ cwd: depot, adaptateur }), '@jean.dupont');
+  // Sans jeton, l'adaptateur échoue : pas d'identifiant, le trailer le signalera.
+  assert.equal(await human({ cwd: depot, adaptateur: async () => ({ utilisateur: async () => { throw new Error('GitLab : définissez GITLAB_TOKEN'); } }) }), null);
+  execFileSync('git', ['config', 'forge.human', '@reglage'], { cwd: depot });
+  assert.equal(await human({ cwd: depot, adaptateur }), '@reglage');
+  assert.doesNotMatch(readFileSync(join(KIT, 'lib/commands/session.mjs'), 'utf8'), /glab/);
+});
+
+test('les prérequis disent comment donner le jeton GitLab à Git et à forge', () => {
+  const doc = readFileSync(join(KIT, 'docs/prerequis.md'), 'utf8');
+  assert.match(doc, /GITLAB_TOKEN/);
+  assert.match(doc, /git config --global credential\.https:\/\/gitlab\.com\.helper ""/);
+  assert.match(doc, /password=\$GITLAB_TOKEN/);
+  assert.match(doc, /git config forge\.human @nom/);
 });

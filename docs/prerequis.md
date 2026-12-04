@@ -1,6 +1,6 @@
 # Prérequis d'un projet sur forge-kit
 
-Le kit démarre sans aucun fournisseur en dehors de GitHub. Il ne demande ni compte supplémentaire, ni clé, ni secret.
+Le kit démarre sans aucun fournisseur en dehors de la plateforme qui héberge le projet, GitHub ou GitLab. Il ne demande ni compte supplémentaire, ni clé, ni secret.
 
 ## 1. GitHub
 
@@ -13,11 +13,24 @@ Le kit démarre sans aucun fournisseur en dehors de GitHub. Il ne demande ni com
 
 - `npx forge plateforme` règle le reste : graphe de dépendances, étiquettes, environnements de déploiement et ruleset du socle.
 
-## 2. Le poste de l'opérateur
+## 2. Ou GitLab
+
+- Un projet sur gitlab.com, ou sur une autre instance déclarée par `FORGE_GITLAB_URL`. Les réglages du projet sont décrits dans le [README](../README.md).
+- Un **jeton d'accès personnel** avec le droit `api`, dans la variable d'environnement `GITLAB_TOKEN` du poste. Les commandes de forge passent par l'API de GitLab avec ce jeton : `forge demarrer` lit l'issue, `forge session` et le hook des commits y trouvent l'identifiant de l'opérateur pour le trailer `Forge-Human`. Ni `glab` ni `gh` ne sont demandés. Sans jeton, l'identifiant se règle à la main : `git config forge.human @nom`.
+- **Git lit le dépôt avec ses propres identifiants.** `forge demarrer` lance `git fetch origin main`. Si `git fetch` fonctionne déjà sur le poste (clé SSH, Git Credential Manager), il n'y a rien à faire. Sinon, un credential helper passe à Git le jeton de `GITLAB_TOKEN`, sans l'écrire sur le disque. Dans un terminal bash (Git Bash sous Windows) :
+
+  ```bash
+  git config --global credential.https://gitlab.com.helper ""
+  git config --global --add credential.https://gitlab.com.helper '!f() { if [ "$1" = get ]; then echo username=oauth2; echo "password=$GITLAB_TOKEN"; fi; }; f'
+  ```
+
+  La première ligne écarte, pour ce seul hôte, les helpers déjà déclarés, comme celui de Git pour Windows, qui demanderait un mot de passe. GitLab ne vérifie pas le nom d'utilisateur : toute valeur non vide convient. Le droit `api` d'un jeton personnel couvre Git en HTTPS. Pour une autre instance, remplacez `https://gitlab.com` par son adresse.
+
+## 3. Le poste de l'opérateur
 
 - Node.js 24 ou plus, et Git.
 - [mise](https://mise.jdx.dev), qui installe les outils du projet et du socle aux versions déclarées : `mise install` à la racine du projet. Voir l'[ADR 0002](adr/0002-outils-par-mise.md).
-- **L'agent de mise en service** tourne dans un terminal, depuis le dossier du projet :
+- **L'agent de mise en service** (sur GitHub pour l'instant) tourne dans un terminal, depuis le dossier du projet :
 
   ```bash
   npx forge local
@@ -27,9 +40,9 @@ Le kit démarre sans aucun fournisseur en dehors de GitHub. Il ne demande ni com
 
   Si l'agent est arrêté, rien n'est perdu : les versions publiées l'attendent, et il les reprend au redémarrage. `npx forge local --arreter` arrête l'application et la base.
 
-- **Essayer une PR** avant de décider : `npx forge essayer <numéro>` la sert sur `http://localhost:3200` avec une base en mémoire.
+- **Essayer une PR** avant de décider (sur GitHub pour l'instant) : `npx forge essayer <numéro>` la sert sur `http://localhost:3200` avec une base en mémoire.
 
-## 3. La sécurité de ce montage
+## 4. La sécurité de ce montage
 
 - **Aucun runner auto-hébergé.** Sur un dépôt public, il exécuterait sur le poste du code venu de l'extérieur. L'agent, lui, ne construit que des versions de `main` qui ont passé le socle et la porte du curseur.
 - **Les installations se font sans scripts** (`npm ci --ignore-scripts`).
