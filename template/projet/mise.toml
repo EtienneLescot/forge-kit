@@ -1,0 +1,4 @@
+# Les outils du projet, installés par `mise install` sur le poste comme en CI.
+# Les outils du socle (gitleaks…) viennent du fichier géré .config/mise/conf.d/forge.toml.
+[tools]
+node = "26"

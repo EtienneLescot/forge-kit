@@ -1,0 +1,5 @@
+# Les outils du socle de forge-kit (KIT_REF), aux mêmes versions sur le poste et en CI.
+# Fichier géré : ne pas le modifier, `npx forge sync` le regénère à chaque montée de version.
+# Le projet déclare ses propres outils, dont sa version de Node, dans son mise.toml.
+[tools]
+"aqua:gitleaks/gitleaks" = "8.30.1"

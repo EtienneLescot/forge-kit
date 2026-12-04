@@ -126,6 +126,18 @@ test('le socle GitLab a un job par contrôle du socle GitHub, sauf CodeQL, et le
   }
   assert.match(texte, /^dossier:\n(?:.*\n)*?  stage: \.post$/m);
   assert.doesNotMatch(texte, /include:|remote:/, 'aucun include distant');
+  assert.match(texte, /FORGE_MISE_VERSION: v\d{4}\.\d+\.\d+/, 'mise épinglé');
+  assert.match(texte, /FORGE_MISE_SHA256: [0-9a-f]{64}\n/, 'mise vérifié par sa somme de contrôle');
+  assert.match(texte, /sha256sum -c -\n\s+- tar -xzf \/tmp\/mise\.tgz/, 'la vérification précède l’extraction');
+});
+
+test('mise : les outils du socle dans un fichier géré, ceux du projet dans son mise.toml', () => {
+  const root = projet({});
+  const geres = fichiersGeres(root, { ref: 'v9.9.9', plateforme: 'gitlab' });
+  assert.match(geres.get('.config/mise/conf.d/forge.toml').contenu.toString(), /"aqua:gitleaks\/gitleaks" = "8\.30\.1"/);
+  const { copies } = installerProjet(root, { plateforme: 'gitlab' });
+  assert.ok(copies.includes('mise.toml'));
+  assert.match(readFileSync(join(root, 'mise.toml'), 'utf8'), /^node = "\d+"$/m);
 });
 
 test('GitLab : le modèle d’intention vide ne passe pas la Definition of Ready, rempli il passe', () => {

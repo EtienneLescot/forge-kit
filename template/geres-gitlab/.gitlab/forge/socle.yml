@@ -1,31 +1,49 @@
 # Le socle de contrôles de forge-kit (KIT_REF) et le dossier de preuves, pour GitLab CI.
 # Fichier géré : ne pas le modifier, `npx forge sync` le regénère à chaque montée de version.
 # Inclus par .gitlab-ci.yml. Il devient bloquant quand le projet exige un pipeline réussi avant la fusion.
-# Les outils viennent de la version du kit installée par le projet (npx forge), aucun include distant.
+# Les outils viennent de mise (mise.toml du projet et .config/mise/conf.d/forge.toml) et de la version
+# du kit installée par le projet (npx forge) : aucun include distant.
 
 variables:
   GIT_DEPTH: '0'
   OPENSPEC_TELEMETRY: '0'
   DO_NOT_TRACK: '1'
+  # mise, épinglé et vérifié par sa somme de contrôle publiée.
+  FORGE_MISE_VERSION: v2026.11.9
+  FORGE_MISE_SHA256: 23ba592fcbc61f057e2b82c1eafd085832712ba0c759b714ca16cd06babca378
+  MISE_DATA_DIR: $CI_PROJECT_DIR/.mise
+  MISE_TRUSTED_CONFIG_PATHS: $CI_PROJECT_DIR
+  MISE_YES: '1'
 
 # Les contrôles tournent sur chaque merge request et sur la branche par défaut.
 .forge-git:
   stage: test
-  image: node:26-bookworm
+  # L'image complète : Node, installé par mise, a besoin de bibliothèques système (libatomic) absentes de -scm.
+  image: buildpack-deps:bookworm
   interruptible: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  cache:
+    - key:
+        files: [mise.toml, .config/mise/conf.d/forge.toml]
+        prefix: mise
+      paths: [.mise/]
+    - key:
+        files: [package-lock.json]
+        prefix: npm
+      paths: [.npm/]
   before_script:
     # La branche cible sert de base aux comparaisons (fichiers modifiés, commits de la revue).
     - if [ -n "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]; then git fetch -q origin "+refs/heads/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME:refs/remotes/origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"; fi
+    - curl -fsSL -o /tmp/mise.tgz "https://github.com/jdx/mise/releases/download/$FORGE_MISE_VERSION/mise-$FORGE_MISE_VERSION-linux-x64.tar.gz"
+    - echo "$FORGE_MISE_SHA256  /tmp/mise.tgz" | sha256sum -c -
+    - tar -xzf /tmp/mise.tgz -C /usr/local --strip-components=1 mise/bin/mise
+    - mise install
+    - export PATH="$MISE_DATA_DIR/shims:$PATH"
 
 .forge:
   extends: .forge-git
-  cache:
-    key:
-      files: [package-lock.json]
-    paths: [.npm/]
   before_script:
     - !reference [.forge-git, before_script]
     - npm ci --ignore-scripts --cache .npm --prefer-offline
@@ -65,9 +83,6 @@ socle:qualite:
 socle:secrets:
   extends: .forge-git
   script:
-    - curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-    - echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
-    - tar -xzf gitleaks.tgz gitleaks
     - |
       if [ -n "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]; then
         RANGE="origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME..HEAD"
@@ -76,15 +91,15 @@ socle:secrets:
       else
         RANGE="HEAD"
       fi
-    - ./gitleaks git --log-opts="$RANGE" --redact --no-banner --exit-code 1 .
+    - gitleaks git --log-opts="$RANGE" --redact --no-banner --exit-code 1 .
 
 socle:dependances:
   extends: .forge
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
-    # Toutes les dépendances, pas seulement les nouvelles ; les licences ne sont pas encore vérifiées sur GitLab.
-    - npm audit --audit-level=moderate
+    # Seules les failles introduites par la merge request bloquent ; les licences ne sont pas encore vérifiées sur GitLab.
+    - npx forge dependances
 
 socle:specs:
   extends: .forge
