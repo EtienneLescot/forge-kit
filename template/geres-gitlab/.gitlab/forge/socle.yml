@@ -18,7 +18,8 @@ variables:
 # Les contrôles tournent sur chaque merge request et sur la branche par défaut.
 .forge-git:
   stage: test
-  image: buildpack-deps:bookworm-scm
+  # L'image complète : Node, installé par mise, a besoin de bibliothèques système (libatomic) absentes de -scm.
+  image: buildpack-deps:bookworm
   interruptible: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
