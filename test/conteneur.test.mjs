@@ -40,3 +40,23 @@ test('le fichier d’environnement de docker refuse une valeur sur plusieurs lig
   assert.equal(fichierEnv({ A: '1', B: 'x=y' }), 'A=1\nB=x=y\n');
   assert.throws(() => fichierEnv({ CLE: 'ligne1\nligne2' }), /plusieurs lignes/);
 });
+
+test('en conteneur, la preview tourne sur l’image de production, avec la base éphémère et les variables de la preview', async () => {
+  const { commandesPreview } = await import('../lib/config.mjs');
+  const { envImage } = await import('../lib/commands/image.mjs');
+  const c = cfg({ sante: '/api/sante' });
+  assert.deepEqual(commandesPreview(c), {
+    build: 'node .forge-kit/bin/forge.mjs image --construire',
+    migrate: 'node .forge-kit/bin/forge.mjs image --migrer',
+    start: 'node .forge-kit/bin/forge.mjs image --demarrer',
+    sante: '/api/sante',
+  });
+  const avecPreview = loadConfig(tmpdir(), JSON.stringify({ miseEnService: 'conteneur', preview: { env: { PSP_URL: 'http://localhost:4010' } } }));
+  assert.deepEqual(envImage(avecPreview, { DATABASE_URL: 'postgres://x', SECRET: 'jamais' }, 3000), {
+    PSP_URL: 'http://localhost:4010',
+    PORT: '3000',
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgres://x',
+  });
+  assert.equal(commandesPreview(cfg({ migrate: '' })).migrate, '');
+});
