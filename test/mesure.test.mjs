@@ -72,15 +72,16 @@ test('si ccusage échoue sur les sous-agents, leurs jetons restent comptés, san
   assert.equal(sousAgents('S1', { racine: RACINE, mesurer: () => ({ cost: 0, tokens: 0, models: [] }) }).cost, null);
 });
 
-test('le commentaire publié montre la part des sous-agents, et le total les inclut', () => {
-  const mesurer = (id, env) => (env?.CLAUDE_CONFIG_DIR ? { cost: 0.8, tokens: 690000, models: [] } : { cost: 1.2, tokens: 310000, models: [] });
+test('le commentaire publié montre la part des sous-agents, que le total de ccusage compte déjà', () => {
+  // ccusage session --id lit toutes les traces de la session, sous-agents compris : son total ne reçoit rien de plus.
+  const mesurer = (id, env) => (env?.CLAUDE_CONFIG_DIR ? { cost: 0.8, tokens: 690000, models: [] } : { cost: 2, tokens: 1000000, models: [] });
   const data = consommation(['S1', 'S2'], { racine: RACINE, mesurer });
-  assert.equal(data.cost, 3.2);
-  assert.equal(data.tokens, 310000 + 690000 + 310000);
+  assert.equal(data.cost, 4);
+  assert.equal(data.tokens, 2000000);
   assert.deepEqual({ ...data.sous_agents }, { cost: 0.8, tokens: 690000, traces: 1, non_chiffres: 0 });
   const corps = corpsConsommation(data);
-  assert.match(corps, /Coût IA \(équivalent API, ccusage\) : \*\*3\.20 \$\*\*/);
-  assert.match(corps, /Dont sous-agents : 0\.80 \$ \(25 %\) · 690.000 jetons \(53 %\) · 1 sous-agent\(s\)/);
+  assert.match(corps, /Coût IA \(équivalent API, ccusage\) : \*\*4\.00 \$\*\*/);
+  assert.match(corps, /Dont sous-agents : 0\.80 \$ \(20 %\) · 690.000 jetons \(35 %\) · 1 sous-agent\(s\)/);
   // Le dossier de preuves et la mesure lisent le premier « cost » et le premier « tokens » : ceux du total.
   assert.equal(Number(/"cost":\s*([\d.]+)/.exec(corps)[1]), data.cost);
   assert.equal(Number(/"tokens":\s*(\d+)/.exec(corps)[1]), data.tokens);
