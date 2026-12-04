@@ -1,6 +1,8 @@
 # La démo : à chaque PR, l'application est construite et démarrée dans le runner, avec un PostgreSQL
-# éphémère. Les scénarios E2E y sont joués, une vidéo par scénario. Aucun secret : les PR de forks
-# passent par le même chemin.
+# éphémère, ou servie telle quelle si c'est un site statique (mise en service « pages »).
+# Les scénarios E2E y sont joués, une vidéo par scénario. Aucun secret : les PR de forks
+# passent par le même chemin. Les commandes se déduisent de forge.config.json (`forge config`) ;
+# les entrées du workflow les remplacent si elles sont données.
 name: preview
 
 on:
@@ -20,16 +22,16 @@ on:
         default: '3000'
       health-path:
         type: string
-        default: /api/sante
+        default: ''
       build-command:
         type: string
-        default: npm run build
+        default: ''
       migrate-command:
         type: string
-        default: node migrate.mjs
+        default: ''
       start-command:
         type: string
-        default: npx next start
+        default: ''
     outputs:
       url:
         value: ''
@@ -72,23 +74,28 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
+      - name: Lire les réglages de la forge
+        id: cfg
+        run: node .forge-kit/bin/forge.mjs config
       - run: npm ci --ignore-scripts
       - name: Construire l'application
         env:
-          BUILD: ${{ inputs.build-command }}
+          BUILD: ${{ inputs.build-command || steps.cfg.outputs.preview_build }}
         run: $BUILD
       - name: Migrer la base éphémère
+        if: (inputs.migrate-command || steps.cfg.outputs.preview_migrate) != ''
         env:
-          MIGRATE: ${{ inputs.migrate-command }}
+          MIGRATE: ${{ inputs.migrate-command || steps.cfg.outputs.preview_migrate }}
         run: $MIGRATE
       - name: Démarrer la preview
         env:
-          START: ${{ inputs.start-command }}
+          START: ${{ inputs.start-command || steps.cfg.outputs.preview_start }}
+          SANTE: ${{ inputs.health-path || steps.cfg.outputs.preview_sante }}
           PORT: ${{ inputs.port }}
           NODE_ENV: production
         run: |
           nohup $START --port "$PORT" > preview.log 2>&1 &
-          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$PORT${{ inputs.health-path }}"
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$PORT$SANTE"
       - run: npx playwright install --with-deps chromium
       - name: Scénarios E2E sur la preview (Playwright)
         id: tests
