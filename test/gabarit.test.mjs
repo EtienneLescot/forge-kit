@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { loadConfig } from '../lib/config.mjs';
-import { ecarts, fichiersGeres, installerProjet, MANIFESTE, synchroniser } from '../lib/gabarit.mjs';
+import { ecarts, fichiersGeres, installerProjet, KIT, MANIFESTE, synchroniser } from '../lib/gabarit.mjs';
+import { definitionOfReady, issueMarkdown } from '../lib/intention.mjs';
 
 function projet(fichiers) {
   const root = mkdtempSync(join(tmpdir(), 'forge-gabarit-'));
@@ -94,6 +95,58 @@ test('sync : une montée de version supprime les fichiers gérés qu’aucune co
   const { supprimes } = synchroniser(root, fichiersGeres(root, { ref: 'v9.9.9' }));
   assert.deepEqual(supprimes, ['.rulesync/rules/organisation.md']);
   assert.equal(existsSync(join(root, '.rulesync/rules/organisation.md')), false);
+});
+
+test('GitLab : le socle en GitLab CI, le modèle d’intention en Markdown, et rien de GitHub', () => {
+  const root = projet({});
+  const geres = fichiersGeres(root, { ref: 'v9.9.9', plateforme: 'gitlab' });
+  assert.ok(geres.has('.gitlab/forge/socle.yml'));
+  assert.ok(geres.has('.gitlab/issue_templates/Intention.md'));
+  assert.ok(geres.has('.gitlab/merge_request_templates/Default.md'));
+  assert.ok(geres.has('.rulesync/skills/demarrer/SKILL.md'), 'les fichiers communs restent');
+  assert.equal([...geres.keys()].filter((rel) => rel.startsWith('.github/')).length, 0);
+  assert.match(geres.get('.gitlab/forge/socle.yml').contenu.toString(), /forge-kit \(v9\.9\.9\)/);
+  const { copies } = installerProjet(root, { plateforme: 'gitlab' });
+  assert.ok(copies.includes('.gitlab-ci.yml'));
+  assert.match(readFileSync(join(root, '.gitlab-ci.yml'), 'utf8'), /local: \.gitlab\/forge\/socle\.yml/);
+});
+
+test('GitHub : les workflows et le formulaire d’intention, et rien de GitLab', () => {
+  const geres = fichiersGeres(projet({}), { ref: 'v9.9.9', plateforme: 'github' });
+  assert.ok(geres.has('.github/workflows/forge.yml'));
+  assert.ok(geres.has('.github/ISSUE_TEMPLATE/intention.yml'));
+  assert.equal([...geres.keys()].filter((rel) => rel.startsWith('.gitlab')).length, 0);
+});
+
+test('le socle GitLab a un job par contrôle du socle GitHub, sauf CodeQL, et le dossier en fin de pipeline', () => {
+  const texte = readFileSync(join(KIT, 'template/geres-gitlab/.gitlab/forge/socle.yml'), 'utf8');
+  const jobs = [...texte.matchAll(/^([a-z:-]+):$/gm)].map((m) => m[1]);
+  for (const c of ['typage', 'lint', 'format', 'tests', 'qualite', 'secrets', 'dependances', 'specs', 'scenarios', 'tracabilite', 'proprietaire', 'gabarit']) {
+    assert.ok(jobs.includes(`socle:${c}`), `job manquant : socle:${c}`);
+  }
+  assert.match(texte, /^dossier:\n(?:.*\n)*?  stage: \.post$/m);
+  assert.doesNotMatch(texte, /include:|remote:/, 'aucun include distant');
+});
+
+test('GitLab : le modèle d’intention vide ne passe pas la Definition of Ready, rempli il passe', () => {
+  const modele = issueMarkdown();
+  assert.equal(definitionOfReady(modele).ok, false, 'les consignes en commentaires ne comptent pas comme des réponses');
+  const reponses = {
+    'Le problème et la valeur attendue': 'La finance impute la consommation par projet.',
+    'Dans le périmètre': '- le coût par projet',
+    'Hors périmètre': '- la facturation',
+    'Scénarios métier': 'Coût d’un projet\nÉtant donné deux dépenses taguées « avenir »\nQuand je produis le rapport de janvier\nAlors le projet Avenir coûte la somme des deux',
+    'Critères de recette': '- le total par projet est juste',
+    'Contraintes': 'aucune',
+    'Profil client': 'Standard',
+    'Appétit : durée': '2 h',
+    'Appétit : coût IA': '15 $',
+  };
+  let rempli = modele;
+  for (const [label, valeur] of Object.entries(reponses)) rempli = rempli.replace(`### ${label}\n`, `### ${label}\n${valeur}\n`);
+  const dor = definitionOfReady(rempli);
+  assert.deepEqual(dor.manques, []);
+  assert.match(modele, /^\/label ~intention$/m);
 });
 
 test('les fichiers du projet sont copiés une seule fois, et la distribution passe devant le kit', () => {

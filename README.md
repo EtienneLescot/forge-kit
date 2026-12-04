@@ -96,9 +96,14 @@ Les commandes parlent à la plateforme par un adaptateur commun, GitHub ou GitLa
 | Intention et Definition of Ready (`forge dor`) | À chaque modification de l'issue | Avec `--issue <numéro>` : la CI de GitLab ne se déclenche pas sur une issue |
 | `forge demarrer`, `forge dossier`, `forge mesure-operateur` | Oui | Oui, sur la merge request |
 | `forge local`, `essayer`, `publier`, `retour-arriere`, `mesure`, `plateforme` | Oui | Pas encore |
-| Workflows du socle | GitHub Actions | À venir |
+| Le socle | GitHub Actions, rendu bloquant par le ruleset | GitLab CI : `.gitlab/forge/socle.yml`, inclus en `local:` par le `.gitlab-ci.yml` du projet |
+| Le modèle d'intention | Formulaire d'issue | Modèle d'issue en Markdown, `.gitlab/issue_templates/Intention.md` |
 
 Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en CI, dans la variable masquée `FORGE_GITLAB_TOKEN`, faute de quoi `CI_JOB_TOKEN` ne permet que la lecture. Une instance autre que gitlab.com se déclare avec `FORGE_GITLAB_URL`.
+
+**Installer le kit sur un projet GitLab** : `npx forge init --plateforme gitlab` (la plateforme se déduit aussi de l'adresse de `origin`). Le `.gitlab-ci.yml` appartient au projet et inclut le socle, qui est un fichier géré. Puis, dans les réglages du projet : protéger `main`, exiger un pipeline réussi avant la fusion, et ajouter la variable masquée `FORGE_GITLAB_TOKEN` pour publier le dossier de preuves.
+
+Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub), le contrôle des licences des nouvelles dépendances (`npm audit` vérifie les vulnérabilités de toutes les dépendances), la preview et les E2E.
 
 ## Sécurité des workflows publics
 

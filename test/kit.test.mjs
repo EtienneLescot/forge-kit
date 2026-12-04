@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slug } from '../lib/util.mjs';
+import { ligneWindows, slug } from '../lib/util.mjs';
 import { parseDelta, readChange, scenarioIds, changesTouched } from '../lib/openspec.mjs';
 import { definitionOfReady, issueForm, parseDuree, parseCout } from '../lib/intention.mjs';
 import { conflicts } from '../lib/commands/changements.mjs';
@@ -62,6 +62,12 @@ curseur: jalons
 10 $
 `;
 
+test('Windows : la ligne de commande de npx garde chaque argument entier', () => {
+  assert.equal(ligneWindows('npx', ['--no-install', 'openspec', 'init', '--tools', 'claude']), 'npx --no-install openspec init --tools claude');
+  assert.equal(ligneWindows('npx', ['openspec', 'new', 'change', 'un nom']), 'npx openspec new change "un nom"');
+  assert.equal(ligneWindows('npm', ['run', 'a&b']), 'npm run "a&b"');
+});
+
 test('slug : minuscules, sans accents, tirets', () => {
   assert.equal(slug('Réserver une salle libre !'), 'reserver-une-salle-libre');
   assert.equal(slug('  Créneau déjà pris  '), 'creneau-deja-pris');
@@ -111,11 +117,12 @@ test('un seul changement actif par exigence', () => {
   assert.match(c[0], /Réserver un créneau/);
 });
 
-test('trailers : les quatre sont exigés, Forge-Human est un identifiant GitHub', () => {
+test('trailers : les quatre sont exigés, Forge-Human est un identifiant GitHub ou GitLab', () => {
   const ok = 'feat: x\n\nForge-CLI: claude-code\nForge-Model: m\nForge-Human: @etienne\nForge-Session: abc';
   assert.deepEqual(checkMessage(ok), []);
   assert.match(checkMessage('feat: x')[0], /Forge-CLI, Forge-Model, Forge-Human, Forge-Session/);
-  assert.match(checkMessage(ok.replace('@etienne', 'Etienne'))[0], /identifiant GitHub/);
+  assert.match(checkMessage(ok.replace('@etienne', 'Etienne'))[0], /identifiant GitHub ou GitLab/);
+  assert.deepEqual(checkMessage(ok.replace('@etienne', '@etienne.lescot_ext')), []);
 });
 
 test("propriétaire : le code ne change pas sans changement, le changement déclare son propriétaire", () => {
