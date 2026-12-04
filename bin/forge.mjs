@@ -21,7 +21,7 @@ Intention et build :
 Preuves et mesure :
   forge qualite                couverture du code modifié et duplication
   forge dossier                publie le dossier de preuves sur la PR
-  forge videos                 range les vidéos Playwright par scénario
+  forge videos                 range les vidéos et les captures Playwright par scénario
   forge mesure-operateur       publie la consommation de la CLI (ccusage) sur la PR
   forge mesure                 mesure le changement après la mise en service
 
@@ -38,7 +38,7 @@ Installation :
   forge sync [--verifier]      regénère les fichiers gérés (ou vérifie qu'ils sont conformes)
   forge plateforme             étiquettes, environnements et ruleset sur GitHub
   forge formulaire             affiche le formulaire d'issue généré du contrat
-  forge config                 les réglages lus par les workflows (mise en service, preview, site)
+  forge config [--shell]       les réglages lus par la CI (mise en service, preview, site)
   forge session                hook de démarrage de session (CLI)
   forge trailer-hook FICHIER   hook Git prepare-commit-msg
 `;

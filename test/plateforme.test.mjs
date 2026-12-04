@@ -1,7 +1,7 @@
 // L'adaptateur de plateforme : détection, et appels de l'adaptateur GitLab sur une API simulée.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -24,7 +24,8 @@ function api(routes) {
   const appels = [];
   const fetchFn = async (url, init) => {
     const chemin = url.replace(ENV.CI_API_V4_URL, '');
-    appels.push({ methode: init.method, chemin, corps: init.body ? JSON.parse(init.body) : undefined, entetes: init.headers });
+    const envoye = init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body) : undefined;
+    appels.push({ methode: init.method, chemin, corps: envoye, entetes: init.headers });
     const route = routes.find(([m, motif]) => m === init.method && motif.test(chemin));
     if (!route) return new Response('{"message":"404 Not Found"}', { status: 404 });
     const [, , status, corps] = route;
@@ -105,6 +106,22 @@ test('GitLab : les jobs du pipeline donnent les contrôles, avec les conclusions
   ]);
   const controles = await gitlab({ env: ENV, fetchFn }).controles('abc', '12');
   assert.deepEqual(controles.map((c) => c.conclusion), ['success', 'failure', 'cancelled']);
+});
+
+test('GitLab : les preuves des E2E sont déposées sur le projet, pour s’afficher dans la note', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'forge-preuves-'));
+  mkdirSync(join(root, 'preuves'));
+  writeFileSync(join(root, 'preuves', 'ok__rapport__total.webm'), 'video');
+  writeFileSync(join(root, 'preuves', 'ok__rapport__total.png'), 'image');
+  writeFileSync(join(root, 'preuves', 'autre.txt'), 'ignoré');
+  const { appels, fetchFn } = api([['POST', /\/uploads$/, 201, { url: '/uploads/abc/fichier' }]]);
+  const artefacts = await gitlab({ env: ENV, fetchFn, root }).artefacts('12');
+  assert.deepEqual(artefacts.map((a) => a.nom), ['ok__rapport__total.png', 'ok__rapport__total.webm']);
+  assert.ok(artefacts.every((a) => a.integre && a.url === '/uploads/abc/fichier'));
+  assert.equal(appels[0].chemin, `/projects/${PROJET}/uploads`);
+  assert.equal(appels[0].corps.get('file').name, 'ok__rapport__total.png');
+  assert.equal(appels[0].entetes['content-type'], undefined, 'le multipart pose lui-même son en-tête');
+  assert.deepEqual(await gitlab({ env: ENV, fetchFn, root: mkdtempSync(join(tmpdir(), 'forge-sans-')) }).artefacts('12'), []);
 });
 
 test('GitLab : le contexte de la CI se lit dans les variables de GitLab', () => {

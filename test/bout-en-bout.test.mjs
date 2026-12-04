@@ -5,7 +5,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { commandesPreview, loadConfig } from '../lib/config.mjs';
-import { sorties } from '../lib/commands/config.mjs';
+import { execFileSync } from 'node:child_process';
+import { exports, sorties } from '../lib/commands/config.mjs';
 import { contientMaquette, definitionOfReady, issueForm } from '../lib/intention.mjs';
 import { aplatir, check as checkTokens, genererCss, valeurCss, verifierCode, verifierCss } from '../lib/commands/tokens.mjs';
 import { fichierPour, serveur } from '../lib/commands/servir.mjs';
@@ -104,6 +105,10 @@ test('la preview d’un site statique est servie par forge servir, sans base', (
     'site_build',
     'site_dossier',
   ]);
+  // En variables de shell pour un job GitLab : les apostrophes restent dans la valeur.
+  const sh = exports({ preview_start: "node serveur.mjs --nom 'essai'" });
+  assert.deepEqual(sh, [`export FORGE_PREVIEW_START='node serveur.mjs --nom '\\''essai'\\'''`]);
+  assert.equal(execFileSync('sh', ['-c', `${sh[0]}; printf %s "$FORGE_PREVIEW_START"`], { encoding: 'utf8' }), "node serveur.mjs --nom 'essai'");
 });
 
 const TOKENS = {

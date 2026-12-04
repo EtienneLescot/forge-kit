@@ -128,9 +128,51 @@ socle:gabarit:
   script:
     - npx forge sync --verifier
 
+# La démo : l'application est construite et démarrée dans le job, avec un PostgreSQL éphémère,
+# et les scénarios E2E y sont joués, filmés et capturés (une vidéo et une capture par scénario).
+# Les commandes se déduisent de forge.config.json (`forge config`). Le job ne tourne que si le
+# projet a une configuration Playwright : un projet sans interface n'a pas de démo filmée.
+preview:e2e:
+  extends: .forge
+  timeout: 30 minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      exists: [playwright.config.*]
+  services:
+    - name: postgres:17
+      alias: postgres
+  variables:
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+    NEXT_TELEMETRY_DISABLED: '1'
+    FORGE_PREVIEW_PORT: '3000'
+    BASE_URL: http://localhost:3000
+    PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-results.json
+  script:
+    - eval "$(npx forge config --shell)"
+    - sh -c "$FORGE_PREVIEW_BUILD"
+    - if [ -n "$FORGE_PREVIEW_MIGRATE" ]; then sh -c "$FORGE_PREVIEW_MIGRATE"; fi
+    # Le journal de l'application va dans un fichier : un processus de fond qui garde la sortie du job la bloquerait.
+    - NODE_ENV=production nohup sh -c "$FORGE_PREVIEW_START --port $FORGE_PREVIEW_PORT" > preview.log 2>&1 &
+    - curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$FORGE_PREVIEW_PORT$FORGE_PREVIEW_SANTE"
+    - npx playwright install --with-deps chromium
+    - |
+      set +e
+      npx playwright test --reporter=list,json
+      CODE=$?
+      set -e
+      npx forge videos --input e2e-results.json --out preuves
+      if [ "$CODE" != 0 ]; then echo "❌ Au moins un scénario échoue sur la preview : sa vidéo et sa capture sont dans le dossier de preuves."; exit 1; fi
+  artifacts:
+    when: always
+    paths: [preuves/, playwright-report/, preview.log]
+    expire_in: 30 days
+
 # Le dossier de preuves, publié en note de la merge request une fois les contrôles terminés,
-# qu'ils soient verts ou rouges. Il demande la variable masquée FORGE_GITLAB_TOKEN (droit api) ;
-# sans elle, il reste dans le journal du job.
+# qu'ils soient verts ou rouges. Il reçoit les artefacts des étapes précédentes, dont les preuves
+# des E2E, qu'il dépose sur le projet pour les afficher dans la note. Il demande la variable masquée
+# FORGE_GITLAB_TOKEN, un jeton qui peut écrire des notes et déposer des fichiers sur le projet ;
+# sans elle, le dossier reste dans le journal du job, sans images ni vidéos.
 dossier:
   extends: .forge
   stage: .post
