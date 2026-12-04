@@ -68,7 +68,7 @@ Chaque contrôle est un job d'un workflow réutilisable, rendu bloquant par le r
 Voir [docs/prerequis.md](docs/prerequis.md).
 
 ```bash
-npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.4.2.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
+npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.4.3.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
 npx forge init
 npx forge plateforme
 ```
