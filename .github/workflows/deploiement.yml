@@ -1,7 +1,9 @@
 # La mise en service à chaque fusion sur main (GitOps). Le curseur, lu dans forge.config.json,
 # choisit la porte : « production » attend l'approbation de l'opérateur, « production-auto » part seule.
-# La porte passée, la version est publiée dans l'environnement « local » ; l'agent du poste
-# (npx forge local) la met en service et rend compte, ce qui déclenche la mesure.
+# La porte passée, selon `miseEnService` :
+# - « local » : la version est publiée dans l'environnement « local » ; l'agent du poste
+#   (npx forge local) la met en service et rend compte, ce qui déclenche la mesure ;
+# - « pages » : le site statique est construit et publié sur GitHub Pages, puis mesuré.
 name: deploiement
 
 on:
@@ -27,6 +29,7 @@ jobs:
     outputs:
       environnement: ${{ steps.curseur.outputs.environnement }}
       niveau: ${{ steps.curseur.outputs.niveau }}
+      mise_en_service: ${{ steps.cfg.outputs.mise_en_service }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,9 +46,13 @@ jobs:
       - name: Lire le curseur
         id: curseur
         run: node .forge-kit/bin/forge.mjs curseur
+      - name: Lire la mise en service
+        id: cfg
+        run: node .forge-kit/bin/forge.mjs config
 
   publication:
     needs: cible
+    if: needs.cible.outputs.mise_en_service == 'local'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -73,3 +80,85 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .forge-kit/bin/forge.mjs publier
+
+  pages:
+    needs: cible
+    if: needs.cible.outputs.mise_en_service == 'pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pages-${{ github.repository }}
+      cancel-in-progress: false
+    environment:
+      name: ${{ needs.cible.outputs.environnement }}
+      url: ${{ steps.deploiement.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - name: Lire les réglages du site
+        id: cfg
+        run: node .forge-kit/bin/forge.mjs config
+      - name: Préparer GitHub Pages
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - run: npm ci --ignore-scripts
+      - name: Construire le site
+        env:
+          BUILD: ${{ steps.cfg.outputs.site_build }}
+          # Le chemin du site sur GitHub Pages (/<dépôt> pour un site de projet), pour les liens et les ressources.
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: $BUILD
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ steps.cfg.outputs.site_dossier }}
+      - name: Publier sur GitHub Pages
+        id: deploiement
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Vérifier que le site répond
+        env:
+          URL: ${{ steps.deploiement.outputs.page_url }}
+        run: curl -fsS --retry 30 --retry-delay 5 --retry-all-errors --max-time 10 -o /dev/null "$URL"
+
+  mesure:
+    needs: [cible, pages]
+    if: needs.cible.outputs.mise_en_service == 'pages' && needs.pages.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .forge-kit
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Mesurer le changement mis en ligne
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .forge-kit/bin/forge.mjs mesure --sha "${{ github.sha }}"

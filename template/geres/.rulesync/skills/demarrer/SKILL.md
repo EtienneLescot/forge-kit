@@ -34,6 +34,7 @@ npx forge demarrer <N>
 Suis `tasks.md`, en cochant les tâches au fur et à mesure.
 
 - D'abord les tests, puis le code. Chaque titre de test cite l'identifiant du scénario entre crochets : `npx forge scenarios --list` les donne.
+- Si l'intention porte une maquette, reproduis-la avec les tokens du design system (`design/tokens.css`), sans aucune valeur en dur. Regarde l'image de la maquette dans `intention.md`.
 - Un scénario visible par un utilisateur a un test E2E Playwright dans `e2e/`.
 - Commits en Conventional Commits, petits et fréquents. Le hook ajoute les trailers.
 
@@ -41,6 +42,7 @@ Suis `tasks.md`, en cochant les tâches au fur et à mesure.
 
 ```bash
 npm run verifier
+npx forge tokens
 npm run e2e
 ```
 

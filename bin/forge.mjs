@@ -11,6 +11,7 @@ Contrôles du socle (CI et poste) :
   forge trailers               les commits portent CLI, modèle, humain et session
   forge proprietaire           le changement déclare son propriétaire et son intention
   forge dependances [--seuil moderate]  aucune faille introduite par le changement (npm audit)
+  forge tokens [--css]         le code n'écrit ni couleur, ni police, ni espacement hors des tokens (--css : génère leur feuille)
 
 Intention et build :
   forge dor [--issue N]        Definition of Ready d'une intention
@@ -33,6 +34,7 @@ Preuves et mesure :
 
 Environnement local :
   forge local [--une]          agent de mise en service des versions publiées
+  forge servir [dossier] [--port 3000]  sert un site statique construit (preview, essai)
   forge local --arreter        arrête l'application et la base locales
   forge essayer N              essaie la PR N sur le poste
   forge publier                publie la version courante (CI)
@@ -43,6 +45,7 @@ Installation :
   forge sync [--verifier]      regénère les fichiers gérés (ou vérifie qu'ils sont conformes)
   forge plateforme             étiquettes, environnements et ruleset sur GitHub
   forge formulaire             affiche le formulaire d'issue généré du contrat
+  forge config                 les réglages lus par les workflows (mise en service, preview, site)
   forge session                hook de démarrage de session (CLI)
   forge trailer-hook FICHIER   hook Git prepare-commit-msg
 `;
@@ -53,6 +56,9 @@ const COMMANDES = {
   trailers: () => import('../lib/commands/trailers.mjs').then((m) => m.run),
   proprietaire: () => import('../lib/commands/proprietaire.mjs').then((m) => m.run),
   dependances: () => import('../lib/commands/dependances.mjs').then((m) => m.run),
+  tokens: () => import('../lib/commands/tokens.mjs').then((m) => m.run),
+  servir: () => import('../lib/commands/servir.mjs').then((m) => m.run),
+  config: () => import('../lib/commands/config.mjs').then((m) => m.run),
   dor: () => import('../lib/commands/dor.mjs').then((m) => m.run),
   demarrer: () => import('../lib/commands/demarrer.mjs').then((m) => m.run),
   ouvrir: () => import('../lib/commands/revue.mjs').then((m) => m.ouvrir),

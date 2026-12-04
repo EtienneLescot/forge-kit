@@ -75,15 +75,8 @@ npx forge fusion-auto
 
 La revue fusionnera seule quand ses contrôles seront verts. Si la commande répond que le jeton n'a pas le droit de fusionner, ne cherche pas d'autre moyen : transmets son message à l'opérateur, la fusion lui revient.
 
-- **Sur GitHub**, la mise en service suit seule : la CI publie la version, puis l'agent du poste (`npx forge local`, lancé par l'opérateur dans un terminal) la construit et la sert. Attends que le déploiement de l'environnement `local` passe à `success` :
-
-  ```bash
-  gh api "repos/{owner}/{repo}/deployments?environment=local&per_page=1" --jq '.[0].id' \
-    | xargs -I{} gh api "repos/{owner}/{repo}/deployments/{}/statuses?per_page=1" --jq '.[0].state'
-  ```
-
-  Donne ensuite à l'opérateur l'adresse de l'application et le commentaire de mesure publié sur la PR.
-- **Sur GitLab**, la mise en service n'est pas encore disponible : ni `npx forge local`, ni les environnements `local` et `production`. Ne les tente pas. Dis à l'opérateur que la MR fusionnera seule quand le pipeline sera vert, et que la mise en service reste à faire par le moyen habituel du projet.
+- **Sur GitHub**, la mise en service suit seule. Attends qu'elle soit faite (étape 6), puis donne à l'opérateur l'adresse de l'application et le commentaire de mesure publié sur la PR.
+- **Sur GitLab**, dis à l'opérateur que la MR fusionnera seule quand le pipeline sera vert, et que la mise en service reste à faire par le moyen habituel du projet.
 
 ### Jalons
 
@@ -92,7 +85,21 @@ Ne fusionne pas : la décision revient à l'opérateur. Donne-lui :
 - les exceptions éventuelles, en une phrase chacune ;
 - **sur GitHub**, la commande pour essayer la PR sur son poste : `npx forge essayer <PR>`. **Sur GitLab**, cet essai n'est pas encore disponible : ne le propose pas ;
 - la suite :
-  - **sur GitHub**, il fusionne s'il est d'accord, puis il approuve le déploiement dans l'environnement `production`. L'agent du poste met alors la version en service ;
+  - **sur GitHub**, il fusionne s'il est d'accord, puis il approuve le déploiement dans l'environnement `production`. La version est alors mise en service ;
   - **sur GitLab**, il fusionne la MR s'il est d'accord. La mise en service par la forge n'est pas encore disponible sur GitLab : dis-le-lui.
 
-Sur GitHub, ne dis jamais « c'est en service » avant d'avoir vu le déploiement `local` en `success`. Si l'agent du poste ne tourne pas, dis-le à l'opérateur : la version attend, publiée, qu'il le lance. Sur GitLab, ne dis jamais « c'est en service » : la forge ne met encore rien en service.
+## 6. Constater la mise en service
+
+**Sur GitHub**, elle dépend de `miseEnService` dans `forge.config.json` (`npx forge config` l'affiche) :
+- `local` : la CI publie la version, puis l'agent du poste (`npx forge local`, lancé par l'opérateur dans un terminal) la construit et la sert. La version est en service quand le déploiement de l'environnement `local` passe à `success` :
+
+  ```bash
+  gh api "repos/{owner}/{repo}/deployments?environment=local&per_page=1" --jq '.[0].id' \
+    | xargs -I{} gh api "repos/{owner}/{repo}/deployments/{}/statuses?per_page=1" --jq '.[0].state'
+  ```
+
+- `pages` : la CI construit le site et le publie sur GitHub Pages. Le site est en ligne quand le workflow `forge-deploiement` de la fusion a réussi ; son adresse est celle de l'environnement de la mise en service (`gh api "repos/{owner}/{repo}/pages" --jq .html_url`).
+
+Ne dis jamais « c'est en service » avant de l'avoir constaté : le déploiement `local` en `success`, ou le workflow `forge-deploiement` réussi et le site qui répond. En mode `local`, si l'agent du poste ne tourne pas, dis-le à l'opérateur : la version attend, publiée, qu'il le lance.
+
+**Sur GitLab**, la mise en service n'est pas encore disponible : ni `npx forge local`, ni GitHub Pages, ni les environnements `local` et `production`. Ne les tente pas, et ne dis jamais « c'est en service ».
