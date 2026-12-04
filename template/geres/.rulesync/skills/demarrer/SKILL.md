@@ -1,6 +1,6 @@
 ---
 name: demarrer
-description: Démarre le build d'une intention prête. À utiliser quand l'opérateur dit « démarre l'intention #N », « construis l'issue N » ou « on attaque l'intention N ». Fige l'intention dans un changement OpenSpec, écrit la spec et implémente jusqu'à des contrôles verts sur le poste.
+description: "Démarre le build d'une intention prête. À utiliser quand l'opérateur dit « démarre l'intention #N », « construis l'issue N » ou « on attaque l'intention N ». Fige l'intention dans un changement OpenSpec, écrit la spec et implémente jusqu'à des contrôles verts sur le poste."
 ---
 
 # Démarrer une intention

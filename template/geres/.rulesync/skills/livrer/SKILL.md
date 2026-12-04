@@ -1,6 +1,6 @@
 ---
 name: livrer
-description: Livre le changement en cours. À utiliser après « démarrer », ou quand l'opérateur dit « livre », « ouvre la PR » ou « mets en ligne ». Ouvre la PR, lance la revue IA indicative, fait passer la CI, publie la consommation, puis fusionne ou laisse décider l'opérateur selon le curseur.
+description: "Livre le changement en cours. À utiliser après « démarrer », ou quand l'opérateur dit « livre », « ouvre la PR » ou « mets en ligne ». Ouvre la PR, lance la revue IA indicative, fait passer la CI, publie la consommation, puis fusionne ou laisse décider l'opérateur selon le curseur."
 ---
 
 # Livrer un changement

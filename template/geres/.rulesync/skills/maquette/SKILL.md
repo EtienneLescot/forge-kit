@@ -1,6 +1,6 @@
 ---
 name: maquette
-description: Produit la maquette d'un écran sur le design system du projet, et installe ce design system s'il n'existe pas encore. À utiliser pendant le cadrage, ou quand le stratégiste dit « fais la maquette de… » ou « pose le design system ». Rend une image prête à joindre à l'intention.
+description: "Produit la maquette d'un écran sur le design system du projet, et installe ce design system s'il n'existe pas encore. À utiliser pendant le cadrage, ou quand le stratégiste dit « fais la maquette de… » ou « pose le design system ». Rend une image prête à joindre à l'intention."
 ---
 
 # Maquette et design system

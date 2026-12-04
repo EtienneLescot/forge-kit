@@ -203,3 +203,16 @@ test('forge servir sert le site construit comme GitHub Pages, sans sortir du dos
     srv.close();
   }
 });
+
+test('les descriptions des skills et des sous-agents sont protégées : un « #N » n’y ouvre pas de commentaire YAML', async () => {
+  const { globSync, readFileSync: lire } = await import('node:fs');
+  const racine = join(import.meta.dirname, '..', 'template', 'geres', '.rulesync');
+  const fichiers = globSync(['skills/*/SKILL.md', 'subagents/*.md'], { cwd: racine });
+  assert.ok(fichiers.length >= 6);
+  for (const f of fichiers) {
+    const ligne = lire(join(racine, f), 'utf8').split('\n').find((l) => l.startsWith('description:'));
+    const valeur = ligne.slice('description:'.length).trim();
+    assert.match(valeur, /^".*"$/, `${f} : description entre guillemets`);
+    assert.doesNotMatch(valeur.slice(1, -1), /(?<!\\)"/, `${f} : guillemets échappés`);
+  }
+});

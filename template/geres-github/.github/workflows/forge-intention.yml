@@ -7,6 +7,11 @@ on:
 
 permissions: {}
 
+# La création d'une issue par le formulaire émet « opened » puis « labeled » : un seul contrôle suffit.
+concurrency:
+  group: forge-intention-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
 jobs:
   dor:
     uses: EtienneLescot/forge-kit/.github/workflows/intention.yml@KIT_REF
