@@ -18,6 +18,14 @@ on:
       node-version:
         type: string
         default: '26'
+      retour:
+        description: "Retour arrière (mode conteneur) : remettre en service une image déjà publiée, sans construire"
+        type: boolean
+        default: false
+      version:
+        description: "Commit dont l'image est à remettre en service (vide = la version précédente)"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -52,7 +60,7 @@ jobs:
 
   publication:
     needs: cible
-    if: needs.cible.outputs.mise_en_service == 'local'
+    if: needs.cible.outputs.mise_en_service == 'local' && !inputs.retour
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -84,7 +92,7 @@ jobs:
   # La porte du curseur : « production » attend l'approbation de l'opérateur, « production-auto » part seule.
   porte:
     needs: cible
-    if: needs.cible.outputs.mise_en_service == 'pages'
+    if: needs.cible.outputs.mise_en_service == 'pages' && !inputs.retour
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
@@ -98,7 +106,7 @@ jobs:
   # Le site est construit après la porte, puis publié par un second job.
   site:
     needs: [cible, porte]
-    if: needs.cible.outputs.mise_en_service == 'pages'
+    if: needs.cible.outputs.mise_en_service == 'pages' && !inputs.retour
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -141,7 +149,7 @@ jobs:
   # GitHub Pages n'accepte que les publications faites depuis son environnement, « github-pages ».
   pages:
     needs: [cible, site]
-    if: needs.cible.outputs.mise_en_service == 'pages'
+    if: needs.cible.outputs.mise_en_service == 'pages' && !inputs.retour
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -182,6 +190,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      deployments: read
     services:
       postgres:
         image: postgres:17
@@ -211,8 +220,16 @@ jobs:
       - name: Lire les réglages
         id: cfg
         run: node .forge-kit/bin/forge.mjs config
+      - name: Version à remettre en service (retour arrière)
+        id: retour
+        if: inputs.retour
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: node .forge-kit/bin/forge.mjs retour-arriere --precedente --version "$VERSION"
       - name: Construire l'image
         id: image
+        if: ${{ !inputs.retour }}
         env:
           DOCKERFILE: ${{ steps.cfg.outputs.conteneur_dockerfile }}
         run: |
@@ -222,16 +239,40 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$image:$GITHUB_SHA" -t "$image:production" .
-      - name: Publier l'image sur le registre de GitHub
+      - name: Contrôler l'image avant publication (vulnérabilités critiques corrigibles, secrets)
+        if: ${{ !inputs.retour }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          scanners: vuln,secret
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+      - name: Publier l'image sur le registre de GitHub, et retenir son empreinte
+        id: publication
         env:
           TOKEN: ${{ github.token }}
           ACTEUR: ${{ github.actor }}
           REF: ${{ steps.image.outputs.ref }}
+          RETOUR: ${{ inputs.retour }}
+          VERSION: ${{ steps.retour.outputs.version }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$ACTEUR" --password-stdin
-          docker push "$REF"
-          docker push "${REF%:*}:production"
-          echo "Image publiée : \`$REF\`" >> "$GITHUB_STEP_SUMMARY"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          if [ "$RETOUR" = "true" ]; then
+            REF="$image:$VERSION"
+            docker pull "$REF"
+            echo "Retour arrière vers \`$REF\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            docker push "$REF"
+          fi
+          docker tag "$REF" "$image:production"
+          docker push "$image:production"
+          # Ce qui tourne est désigné par son empreinte : exactement l'image prouvée.
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$REF")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image en service : \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Préparer l'environnement de production (secrets ou simulation)
         id: prod
         env:
@@ -250,7 +291,7 @@ jobs:
         run: node .forge-kit/bin/forge.mjs production --services
       - name: Migrer la base, puis démarrer l'application (hébergeur simulé)
         env:
-          REF: ${{ steps.image.outputs.ref }}
+          REF: ${{ steps.publication.outputs.digest }}
           MIGRATE: ${{ steps.cfg.outputs.conteneur_migrate }}
           PORT: ${{ steps.cfg.outputs.conteneur_port }}
           SANTE: ${{ steps.cfg.outputs.conteneur_sante }}
@@ -283,7 +324,7 @@ jobs:
 
   mesure:
     needs: [cible, pages, conteneur]
-    if: always() && (needs.pages.result == 'success' || needs.conteneur.result == 'success')
+    if: always() && !inputs.retour && (needs.pages.result == 'success' || needs.conteneur.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
