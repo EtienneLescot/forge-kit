@@ -18,7 +18,18 @@ npx forge curseur
 
 Repère le problème, les personnes concernées, la valeur attendue, l'échéance et les références. S'il manque une information qui change le périmètre (pour qui, quoi d'indispensable, quelle contrainte forte), pose au stratégiste **au plus trois questions**, une à la fois, avec ta recommandation pour chacune. Sinon, avance avec des hypothèses explicites.
 
-## 2. Écrire la note de cadrage
+## 2. Quand le besoin a des enjeux techniques
+
+Un besoin qui touche à l'argent, aux données personnelles, à l'authentification, à un service extérieur ou à l'architecture de l'application ne se cadre pas sur des hypothèses. Avant la note :
+
+1. **La recherche** : skill **rechercher**. Elle produit une note sourcée et datée (les options, les critères, la réglementation, une recommandation).
+2. **Les décisions d'architecture** : un ADR par décision structurante (le choix d'un prestataire, un changement d'architecture, l'hébergement), dans `docs/adr/` du projet, au format contexte, options, décision, conséquences. Et un **modèle de menaces** des flux sensibles dans `docs/securite/` : les actifs, les menaces (STRIDE), les parades, ce qui le vérifiera (un test, un contrôle).
+3. **Une PR de documentation** les porte, avec la note de recherche dans `docs/recherche/`. Ce n'est pas du code de l'application : elle passe le socle sans changement OpenSpec.
+4. **La porte experte** : skill **experts**, sur ces documents. Les intentions ne partent au métier qu'une fois les objections bloquantes levées.
+
+Les intentions citent alors l'ADR et le modèle de menaces dans « Contraintes », et chacune reste démontrable seule.
+
+## 3. Écrire la note de cadrage
 
 Publie-la en commentaire de l'issue du besoin, en commençant par le marqueur `<!-- forge:cadrage -->` :
 
@@ -33,11 +44,11 @@ La note, courte, en français, sans jargon technique :
 - **Les hypothèses et les risques** que tu as pris, pour que le métier les corrige ;
 - **Le découpage en intentions** : une intention par résultat livrable et démontrable seul. Pour un premier livrable, préfère une seule intention.
 
-## 3. Faire les maquettes
+## 4. Faire les maquettes
 
 Pour chaque intention qui touche l'interface, utilise la skill **maquette**. Elle installe le design system s'il n'existe pas encore, puis produit la maquette en image.
 
-## 4. Créer les intentions
+## 5. Créer les intentions
 
 Une issue par intention, au format exact du formulaire « Intention » : une section `### <Libellé>` par champ, dans l'ordre et avec les libellés de `npx forge formulaire`. La Definition of Ready lit ces sections.
 
@@ -57,7 +68,7 @@ gh issue create --title "Intention : <résultat attendu>" --label intention \
 
 Dans le corps : `![Maquette : <écran>](<maquette.png>)` sous `### Story map et maquettes`.
 
-## 5. Rendre compte
+## 6. Rendre compte
 
 Commente l'issue du besoin avec la liste des intentions créées. Puis vérifie la Definition of Ready de chacune :
 
