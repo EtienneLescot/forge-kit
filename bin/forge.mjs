@@ -35,6 +35,7 @@ Preuves et mesure :
 Environnement local :
   forge local [--une]          agent de mise en service des versions publiées
   forge servir [dossier] [--port 3000]  sert un site statique construit (preview, essai)
+  forge services               démarre les services de test de la preview (preview.services)
   forge local --arreter        arrête l'application et la base locales
   forge essayer N              essaie la PR N sur le poste
   forge publier                publie la version courante (CI)
@@ -58,6 +59,7 @@ const COMMANDES = {
   dependances: () => import('../lib/commands/dependances.mjs').then((m) => m.run),
   tokens: () => import('../lib/commands/tokens.mjs').then((m) => m.run),
   servir: () => import('../lib/commands/servir.mjs').then((m) => m.run),
+  services: () => import('../lib/commands/services.mjs').then((m) => m.run),
   config: () => import('../lib/commands/config.mjs').then((m) => m.run),
   dor: () => import('../lib/commands/dor.mjs').then((m) => m.run),
   demarrer: () => import('../lib/commands/demarrer.mjs').then((m) => m.run),

@@ -25,13 +25,14 @@ Le kit ne demande aucun compte ni secret en dehors de GitHub.
 
 ## Le flux
 
-0. **Le besoin** est une issue écrite par le métier avec ses mots (formulaire « Besoin »). La skill **« cadrer »** en tire une note de cadrage, les maquettes (skill **« maquette »**, sur le design system du projet), puis les intentions.
+0. **Le besoin** est une issue écrite par le métier avec ses mots (formulaire « Besoin »). La skill **« cadrer »** en tire une note de cadrage, les maquettes (skill **« maquette »**, sur le design system du projet), puis les intentions. Quand le besoin a des enjeux (argent, données personnelles, authentification, service extérieur, architecture), elle passe d'abord par une recherche sourcée (skill **« rechercher »**), des ADR et un modèle de menaces, puis une séance d'experts en sous-agents isolés (skill **« experts »**) : la porte experte.
 1. **L'intention** est une issue GitHub, créée avec le formulaire « Intention ». La Definition of Ready la vérifie à chaque modification. Si l'intention touche l'interface, elle exige une maquette.
 2. **La skill « démarrer »** fige l'intention dans un changement OpenSpec, écrit la spec et implémente.
 3. **La skill « livrer »** ouvre la PR, lance une revue IA indicative par un sous-agent en contexte isolé, fait passer la CI, puis fusionne ou laisse décider l'opérateur.
 4. **La CI** démarre une preview dans le runner, joue les scénarios E2E, et publie le dossier de preuves : le changement, la démo, les exceptions.
 5. **À la fusion**, la porte du curseur s'applique, puis la version est mise en service, et la mesure suit : durée, minutes de CI et coût IA. Selon `miseEnService` dans `forge.config.json` :
    - `local` (par défaut) : la version est publiée, et l'agent du poste (`npx forge local`) la construit et la sert ;
+   - la preview peut démarrer des **services de test** avant l'application, un prestataire simulé par exemple, et recevoir des variables sans secret : `preview.services`, `preview.attendre` et `preview.env` dans `forge.config.json` ;
    - `pages` : le site statique est construit (`site.build`, dossier `site.dossier`) et publié sur GitHub Pages. Le site reçoit son chemin de publication dans la variable `BASE_PATH` (par exemple `/mon-depot`). La preview le sert avec `npx forge servir`, sans base de données.
 
 ## Le curseur d'autonomie
@@ -68,7 +69,7 @@ Chaque contrôle est un job d'un workflow réutilisable, rendu bloquant par le r
 Voir [docs/prerequis.md](docs/prerequis.md).
 
 ```bash
-npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.5.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
+npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.6.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
 npx forge init
 npx forge plateforme
 ```

@@ -87,6 +87,8 @@ jobs:
         env:
           MIGRATE: ${{ inputs.migrate-command || steps.cfg.outputs.preview_migrate }}
         run: $MIGRATE
+      - name: Démarrer les services de test (preview.services)
+        run: node .forge-kit/bin/forge.mjs services
       - name: Démarrer la preview
         env:
           START: ${{ inputs.start-command || steps.cfg.outputs.preview_start }}
@@ -118,6 +120,7 @@ jobs:
             preuves/
             playwright-report/
             preview.log
+            services/
           retention-days: 30
           if-no-files-found: ignore
       - name: Résultat des scénarios
