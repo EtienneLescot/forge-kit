@@ -81,8 +81,23 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .forge-kit/bin/forge.mjs publier
 
-  pages:
+  # La porte du curseur : « production » attend l'approbation de l'opérateur, « production-auto » part seule.
+  porte:
     needs: cible
+    if: needs.cible.outputs.mise_en_service == 'pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: ${{ needs.cible.outputs.environnement }}
+    steps:
+      - name: Porte passée
+        env:
+          NIVEAU: ${{ needs.cible.outputs.niveau }}
+        run: echo "Mise en service autorisée (curseur $NIVEAU)."
+
+  # GitHub Pages n'accepte que les publications faites depuis son environnement, « github-pages ».
+  pages:
+    needs: [cible, porte]
     if: needs.cible.outputs.mise_en_service == 'pages'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -90,7 +105,7 @@ jobs:
       group: pages-${{ github.repository }}
       cancel-in-progress: false
     environment:
-      name: ${{ needs.cible.outputs.environnement }}
+      name: github-pages
       url: ${{ steps.deploiement.outputs.page_url }}
     permissions:
       contents: read
