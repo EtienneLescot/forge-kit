@@ -74,7 +74,9 @@ Le projet fournit les scripts `typecheck`, `lint`, `format:check`, `test:coverag
 
 Le kit installe deux sortes de fichiers :
 - **les fichiers gérés** (workflows appelants, hooks, règles et skills du kit, modèle de PR, formulaire d'intention) : `npx forge sync` les regénère à chaque montée de version. Ils ne se modifient pas à la main, et le contrôle `gabarit` le vérifie. La liste et les empreintes sont dans `forge.geres.json` ;
-- **les fichiers du projet** (`forge.config.json`, `rulesync.jsonc`, `openspec/config.yaml`) : copiés une seule fois par `npx forge init`, puis le projet les possède.
+- **les fichiers du projet** (`forge.config.json`, `rulesync.jsonc`, `openspec/config.yaml`, `mise.toml`) : copiés une seule fois par `npx forge init`, puis le projet les possède. Relancer `npx forge init` après une montée de version copie les nouveaux fichiers du projet sans toucher aux autres.
+
+**Les outils** s'installent par [mise](https://mise.jdx.dev) : ceux du socle sont déclarés dans le fichier géré `.config/mise/conf.d/forge.toml`, ceux du projet (dont Node) dans son `mise.toml`. Le socle GitLab les installe ainsi ; le socle GitHub y passera ensuite ([ADR 0002](docs/adr/0002-outils-par-mise.md)).
 
 Une organisation peut publier une **distribution** du kit : un paquet npm qui dépend de forge-kit et déclare dans son `package.json` :
 
@@ -103,7 +105,7 @@ Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en
 
 **Installer le kit sur un projet GitLab** : `npx forge init --plateforme gitlab` (la plateforme se déduit aussi de l'adresse de `origin`). Le `.gitlab-ci.yml` appartient au projet et inclut le socle, qui est un fichier géré. Puis, dans les réglages du projet : protéger `main`, exiger un pipeline réussi avant la fusion, et ajouter la variable masquée `FORGE_GITLAB_TOKEN` pour publier le dossier de preuves.
 
-Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub), le contrôle des licences des nouvelles dépendances (`npm audit` vérifie les vulnérabilités de toutes les dépendances), la preview et les E2E.
+Sur GitLab, `forge dependances` ne bloque que les failles introduites par la merge request : il audite le verrou de la branche cible et celui de la MR, sans rien installer, et signale sans bloquer celles qui existaient déjà. Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub), le contrôle des licences des nouvelles dépendances, la preview et les E2E.
 
 ## Sécurité des workflows publics
 
