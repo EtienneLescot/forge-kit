@@ -13,19 +13,26 @@ Le kit assemble des briques éprouvées plutôt que d'en inventer :
 | GitHub Actions et rulesets | Le socle de contrôles bloquants |
 | CodeQL, gitleaks, dependency-review | SAST, secrets, dépendances |
 | eslint-plugin-sonarjs, diff-cover, jscpd | La quality gate en outils libres : bugs et code smells, couverture du code modifié, duplication |
-| Playwright | La démo : une vidéo par scénario, jouée sur la preview |
+| Playwright | La démo : une vidéo par scénario, jouée sur la preview ; le rendu des maquettes |
+| Tokens DTCG | Le design system : les couleurs, polices et espacements, posés une fois et seuls autorisés dans le code |
+| GitHub Pages | La mise en ligne publique d'un site statique, derrière la porte du curseur |
 | PostgreSQL, PGlite | La base éphémère de la preview en CI, et la base de l'environnement local |
 | ccusage | La consommation de la CLI de l'opérateur, rattachée à chaque changement |
 
 Le kit ne demande aucun compte ni secret en dehors de GitHub.
 
+`npx forge plateforme` pose les étiquettes, les environnements et le ruleset ; avec `"miseEnService": "pages"`, il active aussi GitHub Pages, publié par la CI.
+
 ## Le flux
 
-1. **L'intention** est une issue GitHub, créée avec le formulaire « Intention ». La Definition of Ready la vérifie à chaque modification.
+0. **Le besoin** est une issue écrite par le métier avec ses mots (formulaire « Besoin »). La skill **« cadrer »** en tire une note de cadrage, les maquettes (skill **« maquette »**, sur le design system du projet), puis les intentions.
+1. **L'intention** est une issue GitHub, créée avec le formulaire « Intention ». La Definition of Ready la vérifie à chaque modification. Si l'intention touche l'interface, elle exige une maquette.
 2. **La skill « démarrer »** fige l'intention dans un changement OpenSpec, écrit la spec et implémente.
 3. **La skill « livrer »** ouvre la PR, lance une revue IA indicative par un sous-agent en contexte isolé, fait passer la CI, puis fusionne ou laisse décider l'opérateur.
 4. **La CI** démarre une preview dans le runner, joue les scénarios E2E, et publie le dossier de preuves : le changement, la démo, les exceptions.
-5. **À la fusion**, la porte du curseur s'applique, puis la version est publiée. L'agent du poste (`npx forge local`) la met en service, et la mesure suit : durée, minutes de CI et coût IA.
+5. **À la fusion**, la porte du curseur s'applique, puis la version est mise en service, et la mesure suit : durée, minutes de CI et coût IA. Selon `miseEnService` dans `forge.config.json` :
+   - `local` (par défaut) : la version est publiée, et l'agent du poste (`npx forge local`) la construit et la sert ;
+   - `pages` : le site statique est construit (`site.build`, dossier `site.dossier`) et publié sur GitHub Pages. Le site reçoit son chemin de publication dans la variable `BASE_PATH` (par exemple `/mon-depot`). La preview le sert avec `npx forge servir`, sans base de données.
 
 ## Le curseur d'autonomie
 
@@ -43,7 +50,7 @@ Chaque contrôle est un job d'un workflow réutilisable, rendu bloquant par le r
 | Contrôle | Ce qu'il vérifie |
 |---|---|
 | `typage`, `lint`, `format`, `tests` | TypeScript, ESLint, Prettier, Vitest avec couverture |
-| `qualite` | La couverture des lignes modifiées (diff-cover, 80 %) et la duplication (jscpd, 3 %) ; les bugs et code smells passent par `lint` avec les règles SonarJS |
+| `qualite` | La couverture des lignes modifiées (diff-cover, 80 %) et la duplication (jscpd, 3 %) ; les bugs et code smells passent par `lint` avec les règles SonarJS. Si le projet a un design system, aucune couleur, police ou espacement écrit en dur hors des tokens (`forge tokens`) |
 | `codeql` | Le SAST ; le ruleset exige aussi des résultats CodeQL sans alerte grave |
 | `secrets` | gitleaks sur les commits de la PR |
 | `dependances` | Vulnérabilités et licences des nouvelles dépendances |
@@ -61,7 +68,7 @@ Chaque contrôle est un job d'un workflow réutilisable, rendu bloquant par le r
 Voir [docs/prerequis.md](docs/prerequis.md).
 
 ```bash
-npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.3.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
+npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.4.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
 npx forge init
 npx forge plateforme
 ```
@@ -69,6 +76,15 @@ npx forge plateforme
 Le projet fournit les scripts `typecheck`, `lint`, `format:check`, `test:coverage`, `build` et `verifier`, un script `migrate.mjs` et une route de santé `/api/sante`. L'application de référence [forge-resa](https://github.com/EtienneLescot/forge-resa) montre un projet complet.
 
 **Monter de version** : changer la version de la dépendance, lancer `npx forge sync`, committer le résultat.
+
+## Le design system
+
+Il vit dans le dépôt du projet, posé par la skill « maquette » pendant le cadrage :
+- `DESIGN.md` : l'intention visuelle, en quelques sections ;
+- `design/tokens.json` : les tokens au format [DTCG](https://www.designtokens.org/) ;
+- `design/tokens.css` : les propriétés CSS générées par `npx forge tokens --css`, que l'application importe.
+
+`npx forge tokens` refuse toute couleur, police ou espacement écrit en dur dans le code (`design.sources`, par défaut `src/**`), et une feuille générée qui ne suit plus les tokens.
 
 ## Les fichiers gérés et les distributions
 

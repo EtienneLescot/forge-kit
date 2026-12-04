@@ -1,0 +1,39 @@
+name: Besoin
+description: Un besoin exprimé par le métier, en quelques phrases. Le cadrage en tire les intentions.
+title: "Besoin : "
+labels: ["besoin"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Décrivez ce que vous voulez obtenir et pourquoi, avec vos mots. Pas besoin de solution ni de détail technique.
+        Le cadrage en tire une note de cadrage, des maquettes et des intentions, que vous validerez.
+  - type: textarea
+    id: besoin
+    attributes:
+      label: "Le besoin"
+      description: "Ce que vous voulez obtenir, et ce que cela changera pour vous ou vos clients."
+      placeholder: "Nos clients ne trouvent pas nos horaires ni nos tarifs. Nous voulons un site simple qui présente l'atelier et donne envie de passer."
+    validations:
+      required: true
+  - type: textarea
+    id: pour_qui
+    attributes:
+      label: "Pour qui"
+      description: "Les personnes concernées : clients, équipes, partenaires."
+    validations:
+      required: true
+  - type: input
+    id: echeance
+    attributes:
+      label: "Échéance"
+      description: "Une date ou un événement, s'il y en a un."
+    validations:
+      required: false
+  - type: textarea
+    id: references
+    attributes:
+      label: "Exemples et références"
+      description: "Des sites, des documents ou des images qui vous plaisent, et ce qui vous y plaît."
+    validations:
+      required: false
