@@ -15,7 +15,14 @@ Contrôles du socle (CI et poste) :
 Intention et build :
   forge dor [--issue N]        Definition of Ready d'une intention
   forge demarrer N [--nom x]   fige l'intention N dans un nouveau changement OpenSpec
-  forge curseur                affiche le niveau du curseur et les portes actives
+  forge curseur                affiche la plateforme, le niveau du curseur et les portes actives
+
+Revue (PR sur GitHub, MR sur GitLab) :
+  forge ouvrir --resume F [--intention N]  ouvre la revue de la branche, corps rempli depuis le modèle
+  forge controles [--revue N]  attend la fin des contrôles, et montre le journal de ceux en échec
+  forge revue-ia FICHIER       publie la revue IA indicative en commentaire de la revue
+  forge diff                   le diff de la revue, pour le relecteur
+  forge fusion-auto            tout automatique : la revue fusionne seule quand ses contrôles sont verts
 
 Preuves et mesure :
   forge qualite                couverture du code modifié et duplication
@@ -48,6 +55,11 @@ const COMMANDES = {
   dependances: () => import('../lib/commands/dependances.mjs').then((m) => m.run),
   dor: () => import('../lib/commands/dor.mjs').then((m) => m.run),
   demarrer: () => import('../lib/commands/demarrer.mjs').then((m) => m.run),
+  ouvrir: () => import('../lib/commands/revue.mjs').then((m) => m.ouvrir),
+  controles: () => import('../lib/commands/revue.mjs').then((m) => m.controles),
+  'revue-ia': () => import('../lib/commands/revue.mjs').then((m) => m.revueIa),
+  diff: () => import('../lib/commands/revue.mjs').then((m) => m.diff),
+  'fusion-auto': () => import('../lib/commands/revue.mjs').then((m) => m.fusionAuto),
   dossier: () => import('../lib/commands/dossier.mjs').then((m) => m.run),
   qualite: () => import('../lib/commands/qualite.mjs').then((m) => m.run),
   local: () => import('../lib/commands/local.mjs').then((m) => m.run),
@@ -69,6 +81,8 @@ const COMMANDES = {
   curseur: async () => async () => {
     const cfg = loadConfig();
     const p = portes(cfg.curseur);
+    const { detecter } = await import('../lib/plateforme.mjs');
+    console.log(`Plateforme : ${detecter() === 'gitlab' ? 'GitLab, la revue est une merge request (MR)' : 'GitHub, la revue est une pull request (PR)'}`);
     console.log(`Curseur : ${cfg.curseur}`);
     console.log(`- validation de l'intention par l'opérateur : ${p.validationIntention ? 'oui' : 'non'}`);
     console.log(`- décision de fusion par l'opérateur : ${p.decisionFusion ? 'oui' : 'non (fusion automatique)'}`);

@@ -1,41 +1,51 @@
 ---
 name: livrer
-description: Livre le changement en cours. À utiliser après « démarrer », ou quand l'opérateur dit « livre », « ouvre la PR » ou « mets en ligne ». Ouvre la PR, lance la revue IA indicative, fait passer la CI, publie la consommation, puis fusionne ou laisse décider l'opérateur selon le curseur.
+description: Livre le changement en cours. À utiliser après « démarrer », ou quand l'opérateur dit « livre », « ouvre la PR », « ouvre la MR » ou « mets en ligne ». Ouvre la revue, lance la revue IA indicative, fait passer la CI, publie la consommation, puis fusionne ou laisse décider l'opérateur selon le curseur.
 ---
 
 # Livrer un changement
 
-## 1. Ouvrir la PR
+La skill sert sur GitHub comme sur GitLab : les commandes `npx forge` parlent à la plateforme du projet. Sur GitHub, la revue est une pull request (PR, `#12`) ; sur GitLab, une merge request (MR, `!12`). `npx forge curseur` dit laquelle.
+
+## 1. Ouvrir la revue
+
+Écris dans un fichier, hors du dépôt, ce qui change pour l'utilisateur : trois phrases au plus, en français, sans code. Puis :
 
 ```bash
 git push -u origin HEAD
-gh pr create --fill-first --body-file <corps>
+npx forge ouvrir --resume <fichier>
 ```
 
-Le corps de la PR, en français, sans code :
-- `Intention : #<N>` sur la première ligne, puis `Closes #<N>` ;
-- en trois phrases au plus, ce qui change pour l'utilisateur ;
+La commande remplit le corps de la revue depuis le modèle géré :
+- `Intention : #<N>` sur la première ligne, puis `Closes #<N>` ; elle lit le numéro dans l'intention figée du changement (`--intention <N>` pour le donner) ;
+- tes trois phrases ;
 - le niveau du curseur.
+
+Le titre est le sujet du premier commit de la branche (`--titre` pour en choisir un autre). Si la revue existe déjà, la commande donne son lien sans en créer une autre.
 
 ## 2. Lancer la revue IA indicative
 
-Lance le sous-agent **relecteur** avec un contexte vierge. Donne-lui seulement le numéro de la PR et le nom du changement, rien de ce que tu as raisonné : il doit juger sans tes hypothèses.
+Lance le sous-agent **relecteur** avec un contexte vierge. Donne-lui seulement le numéro de la revue et le nom du changement, rien de ce que tu as raisonné : il doit juger sans tes hypothèses.
 
-Publie son retour tel quel dans un commentaire à part, qui commence par `<!-- forge:revue-ia -->` :
+Publie son retour tel quel :
 
 ```bash
-gh pr comment <PR> --body-file <retour>
+npx forge revue-ia <fichier du retour>
 ```
+
+La commande le publie dans un commentaire à part, marqué `<!-- forge:revue-ia -->`. Relancée, elle met ce commentaire à jour au lieu d'en ajouter un.
 
 La revue est **indicative**. Elle ne bloque rien. Si elle signale un problème grave, corrige-le, puis dis-le dans le commentaire.
 
 ## 3. Faire passer la CI
 
 ```bash
-gh pr checks <PR> --watch --fail-fast
+npx forge controles
 ```
 
-- Un contrôle rouge : lis son journal (`gh run view <id> --log-failed`), corrige, pousse et recommence.
+La commande attend la fin des contrôles de la revue. Dès qu'un contrôle est rouge, elle s'arrête et affiche la fin de son journal.
+
+- Un contrôle rouge : lis son journal, corrige, pousse (`git push`) et relance `npx forge controles`.
 - Après trois tentatives sur le même contrôle, arrête-toi et explique la situation à l'opérateur, en langage clair.
 - Ne contourne jamais un contrôle.
 
@@ -47,7 +57,7 @@ Quand la CI est verte et que tu n'as plus rien à pousser :
 npx forge mesure-operateur
 ```
 
-La commande additionne la consommation des sessions citées dans les trailers et la publie sur la PR. Le dossier de preuves la compare à l'appétit de l'intention.
+La commande additionne la consommation des sessions citées dans les trailers et la publie sur la revue. Le dossier de preuves la compare à l'appétit de l'intention.
 
 ## 5. Décider selon le curseur
 
@@ -55,7 +65,17 @@ La commande additionne la consommation des sessions citées dans les trailers et
 npx forge curseur
 ```
 
-- **Tout automatique** : active la fusion automatique avec `gh pr merge <PR> --auto --squash`. La mise en service suit seule : la CI publie la version, puis l'agent du poste (`npx forge local`, lancé par l'opérateur dans un terminal) la construit et la sert. Attends que le déploiement de l'environnement `local` passe à `success` :
+### Tout automatique
+
+Active la fusion automatique :
+
+```bash
+npx forge fusion-auto
+```
+
+La revue fusionnera seule quand ses contrôles seront verts. Si la commande répond que le jeton n'a pas le droit de fusionner, ne cherche pas d'autre moyen : transmets son message à l'opérateur, la fusion lui revient.
+
+- **Sur GitHub**, la mise en service suit seule : la CI publie la version, puis l'agent du poste (`npx forge local`, lancé par l'opérateur dans un terminal) la construit et la sert. Attends que le déploiement de l'environnement `local` passe à `success` :
 
   ```bash
   gh api "repos/{owner}/{repo}/deployments?environment=local&per_page=1" --jq '.[0].id' \
@@ -63,10 +83,16 @@ npx forge curseur
   ```
 
   Donne ensuite à l'opérateur l'adresse de l'application et le commentaire de mesure publié sur la PR.
-- **Jalons** : ne fusionne pas. La décision revient à l'opérateur. Donne-lui :
-  - le lien de la PR et de son dossier de preuves ;
-  - les exceptions éventuelles, en une phrase chacune ;
-  - la commande pour essayer la PR sur son poste : `npx forge essayer <PR>` ;
-  - la suite : il fusionne s'il est d'accord, puis il approuve le déploiement dans l'environnement `production`. L'agent du poste met alors la version en service.
+- **Sur GitLab**, la mise en service n'est pas encore disponible : ni `npx forge local`, ni les environnements `local` et `production`. Ne les tente pas. Dis à l'opérateur que la MR fusionnera seule quand le pipeline sera vert, et que la mise en service reste à faire par le moyen habituel du projet.
 
-Ne dis jamais « c'est en service » avant d'avoir vu le déploiement `local` en `success`. Si l'agent du poste ne tourne pas, dis-le à l'opérateur : la version attend, publiée, qu'il le lance.
+### Jalons
+
+Ne fusionne pas : la décision revient à l'opérateur. Donne-lui :
+- le lien de la revue et de son dossier de preuves ;
+- les exceptions éventuelles, en une phrase chacune ;
+- **sur GitHub**, la commande pour essayer la PR sur son poste : `npx forge essayer <PR>`. **Sur GitLab**, cet essai n'est pas encore disponible : ne le propose pas ;
+- la suite :
+  - **sur GitHub**, il fusionne s'il est d'accord, puis il approuve le déploiement dans l'environnement `production`. L'agent du poste met alors la version en service ;
+  - **sur GitLab**, il fusionne la MR s'il est d'accord. La mise en service par la forge n'est pas encore disponible sur GitLab : dis-le-lui.
+
+Sur GitHub, ne dis jamais « c'est en service » avant d'avoir vu le déploiement `local` en `success`. Si l'agent du poste ne tourne pas, dis-le à l'opérateur : la version attend, publiée, qu'il le lance. Sur GitLab, ne dis jamais « c'est en service » : la forge ne met encore rien en service.

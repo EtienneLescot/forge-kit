@@ -97,9 +97,12 @@ Les commandes parlent à la plateforme par un adaptateur commun, GitHub ou GitLa
 |---|---|---|
 | Intention et Definition of Ready (`forge dor`) | À chaque modification de l'issue | Avec `--issue <numéro>` : la CI de GitLab ne se déclenche pas sur une issue |
 | `forge demarrer`, `forge dossier`, `forge mesure-operateur` | Oui | Oui, sur la merge request |
+| La skill « livrer » : `forge ouvrir`, `controles`, `revue-ia`, `diff`, `fusion-auto` | Oui, sur la pull request | Oui, sur la merge request ; la mise en service n'est pas encore disponible |
 | `forge local`, `essayer`, `publier`, `retour-arriere`, `mesure`, `plateforme` | Oui | Pas encore |
 | Le socle | GitHub Actions, rendu bloquant par le ruleset | GitLab CI : `.gitlab/forge/socle.yml`, inclus en `local:` par le `.gitlab-ci.yml` du projet |
 | Le modèle d'intention | Formulaire d'issue | Modèle d'issue en Markdown, `.gitlab/issue_templates/Intention.md` |
+
+Sur GitLab, la skill « livrer » ouvre la MR par l'API, attend le pipeline de la MR et montre le journal des jobs en échec, publie la revue IA en note, et, en tout automatique, demande la fusion quand le pipeline réussit (`merge_when_pipeline_succeeds`). Si le jeton n'a pas le droit de fusionner, `forge fusion-auto` le dit et laisse la fusion à l'opérateur.
 
 Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en CI, dans la variable masquée `FORGE_GITLAB_TOKEN`, faute de quoi `CI_JOB_TOKEN` ne permet que la lecture. Une instance autre que gitlab.com se déclare avec `FORGE_GITLAB_URL`.
 
