@@ -21,6 +21,7 @@ const EMPREINTES_REFUSEES = new Set([
   'd13bfdcf62fb94bac0fdd6da73a6720c8a42541a3db62e67c7e55782cb84bb49',
   'a0d51961cdad77cbc5cafc2ebc5f5f7db5fde79b6a3b1f40ec743ed77e9a0038',
   'aca2e7ccb5d06d543cbd095805de49e040c79ee42094746a2f02388b118986f2',
+  '6441f9638cc6eda8a533b88998f216553c5931a22084fdb9dc9929f2731b0b3f',
 ]);
 
 const empreinte = (mot) => createHash('sha256').update(mot).digest('hex');
@@ -62,5 +63,37 @@ test('aucun fichier suivi du kit ne cite une organisation, ses outils internes o
     fautes,
     [],
     `Le socle doit rester générique. Ces lignes citent un terme réservé aux surcouches privées :\n${fautes.join('\n')}`,
+  );
+});
+
+// Les commits d'une PR : leurs auteurs et leurs messages sont publics, comme le code.
+// Une adresse e-mail d'organisation dans l'auteur, ou une ligne « Co-authored-by », suffit à la citer.
+// En CI de PR, la base est origin/<branche cible> (checkout complet) ; ailleurs, FORGE_BASE, sinon rien.
+function basePR() {
+  if (process.env.FORGE_BASE) return process.env.FORGE_BASE;
+  if (process.env.GITHUB_BASE_REF) return `origin/${process.env.GITHUB_BASE_REF}`;
+  return null;
+}
+
+test('les commits de la PR ne citent ni une organisation ni ses clients, ni dans leurs auteurs ni dans leurs messages', (t) => {
+  const base = basePR();
+  if (!base) {
+    t.skip('hors PR : aucune base pour borner les commits');
+    return;
+  }
+  const journal = execFileSync('git', ['log', '--no-merges', '--format=%h%x1f%ae%x1f%ce%x1f%B%x1e', `${base}..HEAD`], {
+    cwd: RACINE,
+    encoding: 'utf8',
+  });
+  const fautes = [];
+  for (const brut of journal.split('\x1e').map((c) => c.trim()).filter(Boolean)) {
+    const [sha, auteur, committer, message] = brut.split('\x1f');
+    if (lignesFautives(`${auteur}\n${committer}`, EMPREINTES_REFUSEES).length) fautes.push(`${sha} : adresse de l'auteur ou du committer`);
+    for (const ligne of lignesFautives(message ?? '', EMPREINTES_REFUSEES)) fautes.push(`${sha} : ligne ${ligne} du message`);
+  }
+  assert.deepEqual(
+    fautes,
+    [],
+    `Ces commits citent un terme réservé aux surcouches privées. Réécrivez-les (auteur : votre adresse noreply GitHub, git config user.email) :\n${fautes.join('\n')}`,
   );
 });
