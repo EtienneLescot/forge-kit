@@ -173,6 +173,9 @@ test('le journal d’un job se lit sans couleurs, sans horodatage ni marques de 
   const trace = 'section_start:1733300000:step_script\r\x1b[0K\x1b[36;1mExecuting "step_script"\x1b[0;m\n\x1b[31mnot ok 1 - total\x1b[0m\nsection_end:1733300001:step_script\r\x1b[0K\n';
   assert.equal(finDuJournal(trace), 'Executing "step_script"\nnot ok 1 - total');
   assert.equal(finDuJournal('2026-12-04T10:00:00.1234567Z ligne 1\n2026-12-04T10:00:01.0000000Z ligne 2\n', 1), 'ligne 2');
+  // Le journal horodaté de GitLab : l'horodatage, puis le flux et sa sortie (O ou E), suivis de + pour une suite de ligne.
+  const horodate = '2026-12-04T10:00:00.123456Z 00O+section_start:1733300000:step_script\r\x1b[0KExecuting "step_script"\n2026-12-04T10:00:01.000000Z 01O $ npm audit\n2026-12-04T10:00:02.000000Z 01E mise all tools are installed\n';
+  assert.equal(finDuJournal(horodate), 'Executing "step_script"\n$ npm audit\nmise all tools are installed');
   assert.equal(finDuJournal('Téléchargement 10 %\rTéléchargement 100 %\n'), 'Téléchargement 100 %');
 });
 
@@ -227,6 +230,21 @@ test('GitLab : controles réussit quand tous les jobs sont verts, malgré une er
   assert.equal(await controles({ _: [], revue: '3' }, { p, ...horloge() }), 0);
   assert.match(lu(), /⚠️ GitLab GET .*403 page HTML au lieu de JSON : nouvel essai/);
   assert.match(lu(), /✅ MR !3 : les 2 contrôles sont verts \(https:\/\/gitlab\.exemple\/p\/12\)/);
+});
+
+test('juste après un push, controles attend que la revue porte la version poussée, sans lire l’ancien pipeline rouge', async (t) => {
+  const { p } = gitlabSimule([
+    ['GET', /\/merge_requests\/3$/, 200, (rang) => [200, { iid: 3, sha: rang === 0 ? 'ancien' : 'nouveau' }]],
+    ['GET', /\/pipelines\?sha=ancien/, 200, [{ id: 11, source: 'merge_request_event' }]],
+    ['GET', /\/pipelines\/11\/jobs/, 200, [{ id: 1, name: 'socle:tests', status: 'failed' }]],
+    ['GET', /\/pipelines\?sha=nouveau/, 200, [{ id: 12, source: 'merge_request_event' }]],
+    ['GET', /\/pipelines\/12\/jobs/, 200, [{ id: 2, name: 'socle:tests', status: 'success' }]],
+  ]);
+  const lu = sortie(t);
+  const h = horloge();
+  assert.equal(await controles({ _: [], revue: '3', sha: 'nouveau' }, { p, ...h }), 0);
+  assert.equal(h.pauses.length, 1);
+  assert.match(lu(), /en attente de la version poussée \(nouveau\)/);
 });
 
 test('GitLab : sans pipeline, controles s’arrête au bout de cinq minutes et le dit', async (t) => {
