@@ -331,6 +331,14 @@ test('GitLab : sans le droit de fusionner, fusion-auto le dit clairement au lieu
   ]);
   assert.equal(await fusionAuto({ _: [], revue: '3' }, { p: refus.p, root }), 1);
   assert.match(lu(), /GitLab PUT .*401 "401 Unauthorized"/);
+
+  // Un jeton à droits fins : l'utilisateur peut fusionner, mais pas le jeton.
+  const fin = gitlabSimule([
+    ['GET', /\/merge_requests\/3$/, 200, { iid: 3, state: 'opened', sha: 'abc', user: { can_merge: true } }],
+    ['PUT', /\/merge_requests\/3\/merge$/, 403, { error: 'insufficient_granular_scope', error_description: 'Access denied: [Merge Request: Merge].' }],
+  ]);
+  assert.equal(await fusionAuto({ _: [], revue: '3' }, { p: fin.p, root }), 1);
+  assert.match(lu(), /403 Access denied: \[Merge Request: Merge\]\./);
 });
 
 test('GitHub : fusion-auto active la fusion automatique par squash, ou fusionne si tout est déjà vert', async (t) => {
