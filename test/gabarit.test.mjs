@@ -125,6 +125,9 @@ test('le socle GitLab a un job par contrôle du socle GitHub, sauf CodeQL, et le
     assert.ok(jobs.includes(`socle:${c}`), `job manquant : socle:${c}`);
   }
   assert.match(texte, /^dossier:\n(?:.*\n)*?  stage: \.post$/m);
+  // La démo : seulement pour un projet qui a des E2E, et ses preuves passent au dossier par les artefacts.
+  assert.match(texte, /^preview:e2e:\n(?:.*\n)*?      exists: \[playwright\.config\.\*\]$/m);
+  assert.match(texte, /^preview:e2e:\n(?:.*\n)*?    paths: \[preuves\/, playwright-report\/, preview\.log\]$/m);
   assert.doesNotMatch(texte, /include:|remote:/, 'aucun include distant');
   assert.match(texte, /FORGE_MISE_VERSION: v\d{4}\.\d+\.\d+/, 'mise épinglé');
   assert.match(texte, /FORGE_MISE_SHA256: [0-9a-f]{64}\n/, 'mise vérifié par sa somme de contrôle');

@@ -12,8 +12,10 @@ import { conflicts } from '../lib/commands/changements.mjs';
 import { checkMessage } from '../lib/commands/trailers.mjs';
 import { check as checkOwner } from '../lib/commands/proprietaire.mjs';
 import { citations } from '../lib/commands/scenarios.mjs';
-import { collectVideos } from '../lib/commands/videos.mjs';
-import { renderDossier } from '../lib/dossier.mjs';
+import { collectPreuves, collectVideos } from '../lib/commands/videos.mjs';
+import { preuvesParScenario } from '../lib/commands/dossier.mjs';
+import { renderDemo, renderDossier } from '../lib/dossier.mjs';
+import { VIDEO, carton, encadre, scenariosDeLaSpec, verdict } from '../lib/narration.mjs';
 import { loadConfig, portes } from '../lib/config.mjs';
 import { ruleset, CONTROLES_REQUIS } from '../lib/commands/plateforme.mjs';
 
@@ -230,6 +232,52 @@ test('collectVideos rattache chaque vidéo à son scénario', () => {
   const v = collectVideos(results);
   assert.equal(v.length, 1);
   assert.equal(v[0].file, 'ok__reservation__reserver-une-salle-libre.webm');
+});
+
+test('collectPreuves range aussi la capture de fin de chaque scénario', () => {
+  const pieces = [
+    { name: 'video', path: '/tmp/v.webm' },
+    { name: 'screenshot', path: '/tmp/s.png' },
+    { name: 'trace', path: '/tmp/t.zip' },
+  ];
+  const results = { suites: [{ specs: [{ title: '[rapport/afficher-le-total] affiche', tests: [{ status: 'unexpected', results: [{ status: 'failed', attachments: pieces }] }] }] }] };
+  assert.deepEqual(collectPreuves(results).map((p) => p.file), ['ko__rapport__afficher-le-total.webm', 'ko__rapport__afficher-le-total.png']);
+});
+
+test('la vidéo de démo s’ouvre sur le scénario tel que la spec l’écrit, le changement en cours primant', () => {
+  const PRINCIPALE = `## Purpose\nRéserver.\n\n## Requirements\n\n### Requirement: Réserver\nTexte.\n\n#### Scenario: Réserver une salle libre\n- **GIVEN** une ancienne version\n- **WHEN** je réserve\n\n#### Scenario: Annuler une réservation\n- **GIVEN** une réservation\n- **WHEN** je l'annule\n- **THEN** la salle redevient libre\n`;
+  const root = projet({ 'openspec/specs/reservation/spec.md': PRINCIPALE, 'openspec/changes/x/specs/reservation/spec.md': DELTA });
+  const sc = scenariosDeLaSpec(root);
+  assert.deepEqual(sc.get('reservation/annuler-une-reservation').etapes, ['Étant donné une réservation', "Quand je l'annule", 'Alors la salle redevient libre']);
+  assert.deepEqual(sc.get('reservation/reserver-une-salle-libre').etapes, ['Quand je réserve la salle Atlas mardi de 10 h à 11 h', 'Alors ma réservation apparaît']);
+  assert.equal(sc.get('reservation/creneau-invalide').titre, 'Créneau invalide');
+  const c = carton({ id: 'a/b', titre: 'Titre <b>', etapes: ['Quand <x>'] });
+  assert.match(c, /Titre &lt;b&gt;/);
+  assert.match(c, /<li>Quand &lt;x&gt;<\/li>/);
+  assert.match(verdict(true), /Scénario vérifié/);
+  assert.match(verdict(false), /Scénario en échec/);
+  assert.match(encadre({ x: 10, y: 20, width: 100, height: 30 }), /left:4px;top:16px;width:112px;height:38px/);
+  assert.equal(VIDEO.mode, 'on');
+  assert.equal(VIDEO.show.test.level, 'step');
+});
+
+test('le dossier regroupe vidéo et capture par scénario, et les intègre quand la plateforme le permet', () => {
+  const ids = new Map([['rapport/afficher-le-total', 'Afficher le total']]);
+  const artefacts = [
+    { nom: 'ok__rapport__afficher-le-total.png', url: '/uploads/a/c.png', integre: true },
+    { nom: 'ok__rapport__afficher-le-total.webm', url: '/uploads/b/v.webm', integre: true },
+    { nom: 'ko__autre__scenario.webm', url: '/uploads/c/v.webm', integre: true },
+    { nom: 'preuves-e2e', url: 'ignoré' },
+  ];
+  const videos = preuvesParScenario(artefacts, ids);
+  assert.deepEqual(videos.map((v) => v.id), ['rapport/afficher-le-total', 'autre/scenario']);
+  assert.deepEqual(videos[0], { id: 'rapport/afficher-le-total', ok: true, title: 'Afficher le total', inChange: true, integre: true, capture: '/uploads/a/c.png', url: '/uploads/b/v.webm' });
+  const integre = renderDemo({ previewUrl: null, videos, essayer: null });
+  assert.match(integre, /Preview éphémère/);
+  assert.match(integre, /#### ✅ `\[rapport\/afficher-le-total\]` Afficher le total\n\n!\[Capture du scénario rapport\/afficher-le-total\]\(\/uploads\/a\/c\.png\)\n\n!\[Vidéo du scénario rapport\/afficher-le-total\]\(\/uploads\/b\/v\.webm\)/);
+  assert.match(integre, /#### ❌ `\[autre\/scenario\]`/);
+  const liens = renderDemo({ previewUrl: null, videos: [{ id: 'a/b', ok: true, title: 'T', url: 'https://v', capture: 'https://c' }], essayer: 'npx forge essayer 3' });
+  assert.match(liens, /- ✅ `\[a\/b\]` T — \[vidéo\]\(https:\/\/v\) · \[capture\]\(https:\/\/c\)/);
 });
 
 test('le dossier montre les exceptions seulement si la liste n’est pas vide', () => {
