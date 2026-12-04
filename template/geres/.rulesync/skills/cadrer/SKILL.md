@@ -1,6 +1,6 @@
 ---
 name: cadrer
-description: Cadre un besoin exprimé par le métier et en tire des intentions prêtes à valider. À utiliser quand le stratégiste dit « cadre le besoin #N », « on cadre l'issue N » ou « transforme ce besoin en intentions ». Écrit la note de cadrage, fait les maquettes de ce qui touche l'interface, puis crée les intentions au format du contrat.
+description: "Cadre un besoin exprimé par le métier et en tire des intentions prêtes à valider. À utiliser quand le stratégiste dit « cadre le besoin #N », « on cadre l'issue N » ou « transforme ce besoin en intentions ». Écrit la note de cadrage, fait les maquettes de ce qui touche l'interface, puis crée les intentions au format du contrat."
 ---
 
 # Cadrer un besoin
@@ -12,7 +12,7 @@ Le stratégiste te donne le numéro d'une issue « Besoin », écrite par le mé
 ## 1. Lire le besoin
 
 ```bash
-gh issue view <N> --comments
+gh issue view <N> --json title,body,comments
 npx forge curseur
 ```
 

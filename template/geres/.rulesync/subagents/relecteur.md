@@ -1,7 +1,7 @@
 ---
 name: relecteur
 targets: ["*"]
-description: Relecteur indépendant d'une PR. Il part d'un contexte vierge et ne connaît que l'intention figée, la spec et le diff. Il produit une revue indicative en langage clair. Utilisé par la skill « livrer ».
+description: "Relecteur indépendant d'une PR. Il part d'un contexte vierge et ne connaît que l'intention figée, la spec et le diff. Il produit une revue indicative en langage clair. Utilisé par la skill « livrer »."
 claudecode:
   model: inherit
 ---

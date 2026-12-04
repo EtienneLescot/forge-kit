@@ -1,6 +1,6 @@
 ---
 name: questions
-description: Répond aux questions de l'opérateur sur un changement, en langage clair et sans code, et en garde la trace dans la PR. À utiliser quand l'opérateur demande « pourquoi », « comment ça marche », « qu'est-ce qui se passe si », ou pendant une session de questions-réponses sur un chemin sensible.
+description: "Répond aux questions de l'opérateur sur un changement, en langage clair et sans code, et en garde la trace dans la PR. À utiliser quand l'opérateur demande « pourquoi », « comment ça marche », « qu'est-ce qui se passe si », ou pendant une session de questions-réponses sur un chemin sensible."
 ---
 
 # Répondre aux questions de l'opérateur
