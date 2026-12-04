@@ -95,22 +95,15 @@ jobs:
           NIVEAU: ${{ needs.cible.outputs.niveau }}
         run: echo "Mise en service autorisée (curseur $NIVEAU)."
 
-  # GitHub Pages n'accepte que les publications faites depuis son environnement, « github-pages ».
-  pages:
+  # Le site est construit après la porte, puis publié par un second job.
+  site:
     needs: [cible, porte]
     if: needs.cible.outputs.mise_en_service == 'pages'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    concurrency:
-      group: pages-${{ github.repository }}
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deploiement.outputs.page_url }}
     permissions:
       contents: read
-      pages: write
-      id-token: write
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,7 +121,7 @@ jobs:
       - name: Lire les réglages du site
         id: cfg
         run: node .forge-kit/bin/forge.mjs config
-      - name: Préparer GitHub Pages
+      - name: Lire le chemin du site sur GitHub Pages
         id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - run: npm ci --ignore-scripts
@@ -142,9 +135,31 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ steps.cfg.outputs.site_dossier }}
+          # Un nom par tentative : une relance ne trouve pas deux artefacts du même nom.
+          name: github-pages-${{ github.run_attempt }}
+
+  # GitHub Pages n'accepte que les publications faites depuis son environnement, « github-pages ».
+  pages:
+    needs: [cible, site]
+    if: needs.cible.outputs.mise_en_service == 'pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pages-${{ github.repository }}
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    steps:
       - name: Publier sur GitHub Pages
         id: deploiement
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - name: Vérifier que le site répond
         env:
           URL: ${{ steps.deploiement.outputs.page_url }}
