@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { github } from '../lib/plateformes/github.mjs';
 import { gitlab } from '../lib/plateformes/gitlab.mjs';
-import { bilanControles, controles, corpsRevue, finDuJournal, fusionAuto, ouvrir, revueIa, texteDiff } from '../lib/commands/revue.mjs';
+import { bilanControles, controles, corpsRevue, finDuJournal, fusionAuto, intentionDeLaBranche, ouvrir, revueIa, texteDiff, titreDepuisIntention } from '../lib/commands/revue.mjs';
 
 const KIT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GABARIT_MR = readFileSync(join(KIT, 'template/geres-gitlab/.gitlab/merge_request_templates/Default.md'), 'utf8');
@@ -106,7 +106,7 @@ test('le corps de la revue se remplit depuis le modèle géré, sur GitHub comme
   assert.equal(libre, '## Notes de la distribution\n\nIntention : #7\n\nCloses #7\n\nRésumé.\n\nCurseur : tout-automatique\n');
 });
 
-test('GitLab : ouvrir crée la MR par l’API, avec le titre du premier commit et le corps du modèle', async (t) => {
+test('GitLab : ouvrir crée la MR par l’API, avec le titre du premier commit si l’issue est illisible, et le corps du modèle', async (t) => {
   const root = depot({ '.gitlab/merge_request_templates/Default.md': GABARIT_MR });
   const { appels, p } = gitlabSimule(
     [
@@ -159,6 +159,73 @@ test('GitHub : ouvrir crée la PR sur la branche par défaut, avec le corps du m
   assert.deepEqual([creation.corps.head, creation.corps.base, creation.corps.title], ['intention-7-rapport', 'main', 'feat: le rapport par projet']);
   assert.match(creation.corps.body, /^Intention : #7\n\nCloses #7\n/);
   assert.match(lu(), /PR #5 ouverte/);
+});
+
+/** Une branche de travail qui commence par la montée de version du kit, sans intention figée. */
+function depotMonteeDeVersion(intentionFigee = null) {
+  const root = depot();
+  git(['switch', '-q', 'main'], root);
+  git(['switch', '-q', '-c', 'intention-12-reserver-un-creneau'], root);
+  ecrire(root, { 'package.json': '{"devDependencies":{"forge-kit":"0.8.0"}}\n' });
+  git(['add', '-A'], root);
+  git(['commit', '-q', '-m', 'chore: passe à forge-kit v0.8.0'], root);
+  if (intentionFigee) {
+    ecrire(root, { 'openspec/changes/creneau/intention.md': intentionFigee });
+    git(['add', '-A'], root);
+    git(['commit', '-q', '-m', 'feat: réserver un créneau'], root);
+  }
+  git(['push', '-q', '-u', 'origin', 'intention-12-reserver-un-creneau'], root);
+  return root;
+}
+
+const routesPR = (issue) => [
+  ['GET', /^\/repos\/o\/r$/, 200, { default_branch: 'main' }],
+  ['GET', /^\/repos\/o\/r\/pulls\?state=open/, 200, []],
+  ['GET', /^\/repos\/o\/r\/issues\/12$/, ...issue],
+  ['POST', /^\/repos\/o\/r\/pulls$/, 201, { number: 6, html_url: 'https://github.com/o/r/pull/6', base: { ref: 'main' }, head: { sha: 'abc' } }],
+];
+
+test('le titre de la revue vient de l’issue de l’intention, sans le préfixe du formulaire', () => {
+  assert.equal(titreDepuisIntention('Intention : réserver un créneau'), 'Réserver un créneau');
+  assert.equal(titreDepuisIntention('intention: Réserver'), 'Réserver');
+  assert.equal(titreDepuisIntention('Exporter le rapport'), 'Exporter le rapport');
+  assert.equal(titreDepuisIntention('Intention : '), null);
+  assert.equal(intentionDeLaBranche('intention-12-reserver-un-creneau'), '12');
+  assert.equal(intentionDeLaBranche('intention-12'), '12');
+  assert.equal(intentionDeLaBranche('chore/kit-0.8.0'), null);
+  assert.equal(intentionDeLaBranche('intention-12b'), null);
+});
+
+test('GitHub : ouvrir titre la PR comme l’issue de l’intention, même quand le premier commit monte la version du kit', async (t) => {
+  const root = depotMonteeDeVersion();
+  const issue = { number: 12, title: 'Intention : réserver un créneau', body: '', labels: [], updated_at: '2026-12-04T10:00:00Z', html_url: 'u', user: { login: 'o' }, author_association: 'OWNER' };
+  const { appels, p } = githubSimule(routesPR([200, issue]), root);
+  sortie(t);
+  assert.equal(await ouvrir({ _: [], resume: resume(root) }, { p, root }), 0);
+  const creation = appels.find((a) => a.methode === 'POST');
+  assert.equal(creation.corps.title, 'Réserver un créneau');
+  // Sans intention figée, le numéro vient du nom de la branche.
+  assert.match(creation.corps.body, /^Intention : #12\n\nCloses #12\n/);
+
+  const force = githubSimule(routesPR([200, issue]), root);
+  assert.equal(await ouvrir({ _: [], resume: resume(root), titre: 'feat: un titre choisi' }, { p: force.p, root }), 0);
+  assert.equal(force.appels.find((a) => a.methode === 'POST').corps.title, 'feat: un titre choisi');
+  assert.ok(!force.appels.some((a) => a.chemin.includes('/issues/')), '--titre ne lit pas l’issue');
+});
+
+test('GitHub : issue illisible, le titre vient de l’intention figée, puis du premier commit', async (t) => {
+  const figee = '---\nintention: https://exemple.org/issues/12\nnumero: 12\ntitre: "Intention : réserver un créneau"\nproprietaire: "@operateur"\ncurseur: jalons\n---\n\n# Réserver\n';
+  const lu = sortie(t);
+  const root = depotMonteeDeVersion(figee);
+  const f = githubSimule(routesPR([404, { message: 'Not Found' }]), root);
+  assert.equal(await ouvrir({ _: [], resume: resume(root) }, { p: f.p, root }), 0);
+  assert.equal(f.appels.find((a) => a.methode === 'POST').corps.title, 'Réserver un créneau');
+  assert.match(lu(), /Titre de l'intention #12 illisible sur la plateforme/);
+
+  const sansFigee = depotMonteeDeVersion();
+  const s = githubSimule(routesPR([404, { message: 'Not Found' }]), sansFigee);
+  assert.equal(await ouvrir({ _: [], resume: resume(sansFigee) }, { p: s.p, root: sansFigee }), 0);
+  assert.equal(s.appels.find((a) => a.methode === 'POST').corps.title, 'chore: passe à forge-kit v0.8.0');
 });
 
 test('le diff de la revue part de la branche cible, sans ce qui était déjà sur main', async () => {
