@@ -10,6 +10,7 @@ Contrôles du socle (CI et poste) :
   forge changements            un seul changement actif par exigence
   forge trailers               les commits portent CLI, modèle, humain et session
   forge proprietaire           le changement déclare son propriétaire et son intention
+  forge dependances [--seuil moderate]  aucune faille introduite par le changement (npm audit)
 
 Intention et build :
   forge dor [--issue N]        Definition of Ready d'une intention
@@ -44,6 +45,7 @@ const COMMANDES = {
   changements: () => import('../lib/commands/changements.mjs').then((m) => m.run),
   trailers: () => import('../lib/commands/trailers.mjs').then((m) => m.run),
   proprietaire: () => import('../lib/commands/proprietaire.mjs').then((m) => m.run),
+  dependances: () => import('../lib/commands/dependances.mjs').then((m) => m.run),
   dor: () => import('../lib/commands/dor.mjs').then((m) => m.run),
   demarrer: () => import('../lib/commands/demarrer.mjs').then((m) => m.run),
   dossier: () => import('../lib/commands/dossier.mjs').then((m) => m.run),

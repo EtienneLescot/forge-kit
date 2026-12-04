@@ -98,8 +98,8 @@ socle:dependances:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
-    # Toutes les dépendances, pas seulement les nouvelles ; les licences ne sont pas encore vérifiées sur GitLab.
-    - npm audit --audit-level=moderate
+    # Seules les failles introduites par la merge request bloquent ; les licences ne sont pas encore vérifiées sur GitLab.
+    - npx forge dependances
 
 socle:specs:
   extends: .forge

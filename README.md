@@ -105,7 +105,7 @@ Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en
 
 **Installer le kit sur un projet GitLab** : `npx forge init --plateforme gitlab` (la plateforme se déduit aussi de l'adresse de `origin`). Le `.gitlab-ci.yml` appartient au projet et inclut le socle, qui est un fichier géré. Puis, dans les réglages du projet : protéger `main`, exiger un pipeline réussi avant la fusion, et ajouter la variable masquée `FORGE_GITLAB_TOKEN` pour publier le dossier de preuves.
 
-Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub), le contrôle des licences des nouvelles dépendances (`npm audit` vérifie les vulnérabilités de toutes les dépendances), la preview et les E2E.
+Sur GitLab, `forge dependances` ne bloque que les failles introduites par la merge request : il audite le verrou de la branche cible et celui de la MR, sans rien installer, et signale sans bloquer celles qui existaient déjà. Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub), le contrôle des licences des nouvelles dépendances, la preview et les E2E.
 
 ## Sécurité des workflows publics
 
