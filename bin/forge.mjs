@@ -39,6 +39,7 @@ Environnement local :
   forge local --arreter        arrête l'application et la base locales
   forge essayer N              essaie la PR N sur le poste
   forge publier                publie la version courante (CI)
+  forge production [--services]  environnement d'une application en conteneur : secrets ou simulation (CI)
   forge retour-arriere [--version sha]  remet en service la version précédente
 
 Installation :
@@ -60,6 +61,7 @@ const COMMANDES = {
   tokens: () => import('../lib/commands/tokens.mjs').then((m) => m.run),
   servir: () => import('../lib/commands/servir.mjs').then((m) => m.run),
   services: () => import('../lib/commands/services.mjs').then((m) => m.run),
+  production: () => import('../lib/commands/production.mjs').then((m) => m.run),
   config: () => import('../lib/commands/config.mjs').then((m) => m.run),
   dor: () => import('../lib/commands/dor.mjs').then((m) => m.run),
   demarrer: () => import('../lib/commands/demarrer.mjs').then((m) => m.run),

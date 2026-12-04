@@ -33,6 +33,7 @@ Le kit ne demande aucun compte ni secret en dehors de GitHub.
 5. **À la fusion**, la porte du curseur s'applique, puis la version est mise en service, et la mesure suit : durée, minutes de CI et coût IA. Selon `miseEnService` dans `forge.config.json` :
    - `local` (par défaut) : la version est publiée, et l'agent du poste (`npx forge local`) la construit et la sert ;
    - la preview peut démarrer des **services de test** avant l'application, un prestataire simulé par exemple, et recevoir des variables sans secret : `preview.services`, `preview.attendre` et `preview.env` dans `forge.config.json` ;
+   - `conteneur` : l'image de l'application (`Dockerfile` du projet) est construite et publiée sur le registre de GitHub, puis mise en service par l'hébergeur (`conteneur.hebergeur`). Les secrets déclarés (`conteneur.secrets`) viennent de l'environnement GitHub de la porte, et de lui seul. Tant que l'hébergeur réel n'est pas branché (`"simule"`), ou qu'un secret manque, l'image tourne dans le runner, migrée sur une base éphémère, avec les services et les variables de simulation (`conteneur.simulation`), et passe les scénarios de fumée (`conteneur.fumee`, par défaut les tests marqués `@fumee`) ;
    - `pages` : le site statique est construit (`site.build`, dossier `site.dossier`) et publié sur GitHub Pages. Le site reçoit son chemin de publication dans la variable `BASE_PATH` (par exemple `/mon-depot`). La preview le sert avec `npx forge servir`, sans base de données.
 
 ## Le curseur d'autonomie
@@ -69,7 +70,7 @@ Chaque contrôle est un job d'un workflow réutilisable, rendu bloquant par le r
 Voir [docs/prerequis.md](docs/prerequis.md).
 
 ```bash
-npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.6.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
+npm i -D -E https://github.com/EtienneLescot/forge-kit/archive/refs/tags/v0.7.0.tar.gz @fission-ai/openspec@2.2.0 rulesync@43.18.0
 npx forge init
 npx forge plateforme
 ```

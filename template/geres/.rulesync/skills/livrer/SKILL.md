@@ -99,6 +99,7 @@ Ne fusionne pas : la décision revient à l'opérateur. Donne-lui :
   ```
 
 - `pages` : la CI construit le site et le publie sur GitHub Pages. Le site est en ligne quand le workflow `forge-deploiement` de la fusion a réussi ; son adresse est celle de l'environnement de la mise en service (`gh api "repos/{owner}/{repo}/pages" --jq .html_url`).
+- `conteneur` : la CI construit l'image, la publie sur le registre de GitHub, puis la met en service. Tant que l'hébergeur réel n'est pas branché, elle tourne dans le runner, avec les services de simulation si un secret manque, et passe les scénarios de fumée (`@fumee`). La version est en service quand le workflow `forge-deploiement` de la fusion a réussi ; dis à l'opérateur si c'était en simulation, et quels secrets manquaient.
 
 Ne dis jamais « c'est en service » avant de l'avoir constaté : le déploiement `local` en `success`, ou le workflow `forge-deploiement` réussi et le site qui répond. En mode `local`, si l'agent du poste ne tourne pas, dis-le à l'opérateur : la version attend, publiée, qu'il le lance.
 

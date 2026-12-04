@@ -104,6 +104,12 @@ test('la preview d’un site statique est servie par forge servir, sans base', (
     'preview_sante',
     'site_build',
     'site_dossier',
+    'conteneur_dockerfile',
+    'conteneur_port',
+    'conteneur_sante',
+    'conteneur_migrate',
+    'conteneur_hebergeur',
+    'conteneur_fumee',
   ]);
   // En variables de shell pour un job GitLab : les apostrophes restent dans la valeur.
   const sh = exports({ preview_start: "node serveur.mjs --nom 'essai'" });
