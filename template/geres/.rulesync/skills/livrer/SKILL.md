@@ -27,7 +27,7 @@ Le titre est le sujet du premier commit de la branche (`--titre` pour en choisir
 
 Lance le sous-agent **relecteur** avec un contexte vierge. Donne-lui seulement le numéro de la revue et le nom du changement, rien de ce que tu as raisonné : il doit juger sans tes hypothèses.
 
-Publie son retour tel quel :
+Écris son retour tel quel dans un fichier, hors du dépôt, puis publie-le :
 
 ```bash
 npx forge revue-ia <fichier du retour>
