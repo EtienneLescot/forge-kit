@@ -17,11 +17,11 @@ npx forge ouvrir --resume <fichier>
 ```
 
 La commande remplit le corps de la revue depuis le modèle géré :
-- `Intention : #<N>` sur la première ligne, puis `Closes #<N>` ; elle lit le numéro dans l'intention figée du changement (`--intention <N>` pour le donner) ;
+- `Intention : #<N>` sur la première ligne, puis `Closes #<N>` ; elle lit le numéro dans l'intention figée du changement, ou dans le nom de la branche `intention-<N>-…` (`--intention <N>` pour le donner) ;
 - tes trois phrases ;
 - le niveau du curseur.
 
-Le titre est le sujet du premier commit de la branche (`--titre` pour en choisir un autre). Si la revue existe déjà, la commande donne son lien sans en créer une autre.
+Le titre est celui de l'issue de l'intention, sans le préfixe « Intention : » (`--titre` pour en choisir un autre). Si l'issue est illisible, c'est le titre de l'intention figée, puis le sujet du premier commit de la branche. Si la revue existe déjà, la commande donne son lien sans en créer une autre.
 
 ## 2. Lancer la revue IA indicative
 

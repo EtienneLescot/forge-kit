@@ -31,3 +31,24 @@ test('forge services attend qu’un service réponde', async () => {
   }
   assert.equal(await attendreAdresse('http://localhost:9/rien', { essais: 2, pauseMs: 10 }), false);
 });
+
+test('forge config ne verse les variables de la preview dans le job que sur demande (--env-preview)', async (t) => {
+  const { mkdtempSync, readFileSync, writeFileSync, existsSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { run } = await import('../lib/commands/config.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'forge-config-'));
+  writeFileSync(join(root, 'forge.config.json'), JSON.stringify({ miseEnService: 'conteneur', preview: { env: { HORLOGE_DE_TEST: 'oui' } } }));
+  t.mock.method(console, 'log', () => {});
+  const env = { GITHUB_ENV: join(root, 'env'), GITHUB_OUTPUT: join(root, 'sorties') };
+
+  // Le job de la mise en service : ses réglages, sans aucun réglage de la preview.
+  assert.equal(await run({ _: [] }, { root, env }), 0);
+  assert.equal(existsSync(env.GITHUB_ENV), false);
+  assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^mise_en_service=conteneur$/m);
+
+  // Le job de la preview les demande.
+  assert.equal(await run({ _: [], 'env-preview': true }, { root, env }), 0);
+  assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), 'HORLOGE_DE_TEST=oui\n');
+  const preview = readFileSync(new URL('../.github/workflows/preview.yml', import.meta.url), 'utf8');
+  assert.match(preview, /run: node \.forge-kit\/bin\/forge\.mjs config --env-preview\n/);
+});

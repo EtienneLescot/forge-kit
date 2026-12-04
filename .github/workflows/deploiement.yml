@@ -260,24 +260,44 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$ACTEUR" --password-stdin
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # Le premier envoi d'un paquet tout neuf peut se voir refuser son manifeste (« denied ») le temps
+          # que le registre rattache le paquet au dépôt : trois essais, après 10 s puis 30 s.
+          pousser() {
+            local essai=1
+            for attente in 10 30 ''; do
+              docker push "$1" && return 0
+              if [ -z "$attente" ]; then
+                echo "::error title=Registre::docker push $1 refusé après $essai essais."
+                return 1
+              fi
+              echo "::warning title=Registre::docker push $1 : essai $essai refusé, nouvel essai dans $attente s."
+              sleep "$attente"
+              essai=$((essai + 1))
+            done
+          }
           if [ "$RETOUR" = "true" ]; then
             REF="$image:$VERSION"
             docker pull "$REF"
             echo "Retour arrière vers \`$REF\`" >> "$GITHUB_STEP_SUMMARY"
           else
-            docker push "$REF"
+            pousser "$REF"
           fi
           docker tag "$REF" "$image:production"
-          docker push "$image:production"
+          pousser "$image:production"
           # Ce qui tourne est désigné par son empreinte : exactement l'image prouvée.
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$REF")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Image en service : \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: Préparer l'environnement de production (secrets ou simulation)
+      # Les secrets et les variables de l'environnement de la porte, filtrés par forge.config.json :
+      # production.env pour l'application ; migration.env, en plus, pour la seule commande de migration.
+      - name: Préparer l'environnement de production (secrets et variables de la porte, ou simulation)
         id: prod
         env:
           FORGE_SECRETS_JSON: ${{ toJSON(secrets) }}
+          FORGE_VARIABLES_JSON: ${{ toJSON(vars) }}
         run: node .forge-kit/bin/forge.mjs production
+      # Un adaptateur d'hébergeur passera production.env à l'application, et production.env puis migration.env
+      # à la seule migration, comme l'hébergeur simulé ci-dessous.
       - name: Brancher l'hébergeur réel
         if: steps.cfg.outputs.conteneur_hebergeur != 'simule'
         env:
@@ -297,7 +317,9 @@ jobs:
           SANTE: ${{ steps.cfg.outputs.conteneur_sante }}
         run: |
           grep -q '^DATABASE_URL=' production.env || echo "DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" >> production.env
-          if [ -n "$MIGRATE" ]; then docker run --rm --network host --env-file production.env "$REF" $MIGRATE; fi
+          # La migration reçoit aussi ses propres secrets (conteneur.migration.secrets) ; l'application, jamais.
+          if [ -n "$MIGRATE" ]; then docker run --rm --network host --env-file production.env --env-file migration.env "$REF" $MIGRATE; fi
+          rm -f migration.env
           docker run -d --name application --network host --env-file production.env "$REF"
           curl -fsS --retry 60 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$PORT$SANTE"
           echo "Application en service sur l'hébergeur simulé : santé \`$SANTE\` verte." >> "$GITHUB_STEP_SUMMARY"

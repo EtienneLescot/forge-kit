@@ -172,3 +172,18 @@ test('les fichiers du projet sont copiés une seule fois, et la distribution pas
   assert.ok(copies.includes('forge.config.json'));
   assert.equal(JSON.parse(readFileSync(join(root, 'forge.config.json'), 'utf8')).proprietaire, '@equipe');
 });
+
+test('.prettierignore appartient au projet : forge init l’amorce, forge sync n’y touche jamais', () => {
+  const root = projet({});
+  const { copies } = installerProjet(root, { plateforme: 'github' });
+  assert.ok(copies.includes('.prettierignore'));
+  assert.match(readFileSync(join(root, '.prettierignore'), 'utf8'), /^drizzle\/meta$/m);
+  // Le projet y ajoute ses chemins ; la synchronisation et une nouvelle installation les gardent.
+  writeFileSync(join(root, '.prettierignore'), 'drizzle/meta\ngenere/\n');
+  const geres = fichiersGeres(root, { ref: 'v9.9.9', plateforme: 'github' });
+  assert.equal(geres.has('.prettierignore'), false, 'ce n’est pas un fichier géré');
+  synchroniser(root, geres);
+  assert.deepEqual(ecarts(root, geres), []);
+  assert.ok(installerProjet(root, { plateforme: 'github' }).gardes.includes('.prettierignore'));
+  assert.equal(readFileSync(join(root, '.prettierignore'), 'utf8'), 'drizzle/meta\ngenere/\n');
+});
