@@ -277,6 +277,29 @@ test('GitHub : controles attend les workflows en cours, puis montre le journal d
   assert.match(lu(), /socle \/ qualite \(échec\) ── https:\/\/github\.com\/o\/r\/runs\/2\nCouverture du code modifié : 42 %\n##\[error\]Process completed with exit code 1\./);
 });
 
+test('GitHub : une PR en conflit n’a pas de CI ; controles le dit au lieu de prendre un contrôle ignoré pour du vert', async (t) => {
+  const IGNORE = { check_runs: [{ id: 9, name: 'Relecture externe', status: 'completed', conclusion: 'skipped', app: { slug: 'autre' } }] };
+  const lu = sortie(t);
+  const conflit = githubSimule([
+    ['GET', /^\/repos\/o\/r\/pulls\/5$/, 200, { number: 5, mergeable_state: 'dirty', base: { ref: 'main' }, head: { sha: 'def' } }],
+    ['GET', /\/commits\/def\/check-runs/, 200, IGNORE],
+    ['GET', /\/actions\/runs\?head_sha=def/, 200, { workflow_runs: [] }],
+  ]);
+  const h = horloge();
+  assert.equal(await controles({ _: [], revue: '5' }, { p: conflit.p, ...h }), 1);
+  assert.equal(h.pauses.length, 0, 'inutile d’attendre une CI qui ne partira pas');
+  assert.match(lu(), /PR #5 est en conflit avec sa branche cible/);
+  assert.match(lu(), /git merge origin\/main/);
+
+  const ignores = githubSimule([
+    ['GET', /^\/repos\/o\/r\/pulls\/5$/, 200, { number: 5, mergeable_state: 'clean', base: { ref: 'main' }, head: { sha: 'def' } }],
+    ['GET', /\/commits\/def\/check-runs/, 200, IGNORE],
+    ['GET', /\/actions\/runs\?head_sha=def/, 200, { workflow_runs: [] }],
+  ]);
+  assert.equal(await controles({ _: [], revue: '5' }, { p: ignores.p, ...horloge() }), 1);
+  assert.match(lu(), /aucun contrôle n'a vraiment tourné \(1 ignoré\(s\)\)/);
+});
+
 test('revue-ia publie le retour du relecteur dans un commentaire marqué, sur GitLab comme sur GitHub', async (t) => {
   const dossier = mkdtempSync(join(tmpdir(), 'forge-retour-'));
   writeFileSync(join(dossier, 'retour.md'), '<!-- forge:revue-ia -->\nrien de bloquant\n');
