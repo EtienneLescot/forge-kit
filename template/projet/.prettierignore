@@ -1,0 +1,22 @@
+# Fichier du projet : `forge init` le copie une fois, `forge sync` n'y touche jamais. Complétez-le librement.
+node_modules
+.next
+out
+coverage
+test-results
+playwright-report
+preuves
+package-lock.json
+# Les instantanés du schéma, écrits par drizzle-kit : pas de mise en forme à la main.
+drizzle/meta
+# Les fichiers générés par OpenSpec, rulesync et la forge, et le kit lui-même en CI.
+openspec
+.rulesync
+.claude
+.agents
+.codex
+.forge
+.forge-kit
+CLAUDE.md
+AGENTS.md
+design/tokens.css
