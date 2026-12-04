@@ -6,5 +6,5 @@
   // Ne supprime pas les skills qu'OpenSpec génère dans .claude/skills.
   "delete": false,
   // Garde les blocs que d'autres outils écrivent dans AGENTS.md (Next.js, par exemple).
-  "preserveUnmanagedRuleContent": true
+  "preserveUnmanagedRuleContent": true,
 }
