@@ -124,7 +124,9 @@ Sur GitLab, les commandes lisent le jeton dans `GITLAB_TOKEN` (droit `api`) ; en
 
 Sur GitLab, `forge dependances` ne bloque que les failles introduites par la merge request : il audite le verrou de la branche cible et celui de la MR, sans rien installer, et signale sans bloquer celles qui existaient déjà. Ce que le socle GitLab ne fait pas encore : le SAST (CodeQL n'existe que sur GitHub) et le contrôle des licences des nouvelles dépendances.
 
-**La démo sur GitLab** : le job `preview:e2e` tourne sur chaque merge request d'un projet qui a une configuration Playwright (`playwright.config.*`). Il construit et démarre l'application dans le job, avec un PostgreSQL éphémère, d'après les commandes de `forge config`, puis joue les scénarios E2E sur `BASE_URL`. La configuration Playwright du projet active `video: 'on'` et `screenshot: 'on'`. Le job du dossier reçoit les preuves en artefact, les dépose sur le projet et les affiche dans la note : la capture de fin, puis la vidéo, pour chaque scénario.
+**La démo sur GitLab** : le job `preview:e2e` tourne sur chaque merge request d'un projet qui a une configuration Playwright (`playwright.config.*`). Il construit et démarre l'application dans le job, avec un PostgreSQL éphémère, d'après les commandes de `forge config`, puis joue les scénarios E2E sur `BASE_URL`. La configuration Playwright du projet règle la vidéo avec `VIDEO` de `forge-kit/lib/demo.mjs`, et `screenshot: 'on'`. Le job du dossier reçoit les preuves en artefact, les dépose sur le projet et les affiche dans la note : la capture de fin, puis la vidéo, pour chaque scénario.
+
+**La vidéo de démo raconte le scénario** : les tests E2E importent `test` et `expect` de `forge-kit/lib/demo.mjs`. La vidéo s'ouvre sur un carton qui reprend le scénario tel que la spec l'écrit (Étant donné, Quand, Alors). Chaque étape passée par `etape` affiche son titre le temps de la lire, `montrer` encadre ce que l'étape vérifie, et la vidéo se termine sur l'état final et le verdict. Sans cela, un test rapide sur une page statique donne une vidéo d'une seconde où il n'y a rien à voir.
 
 ## Sécurité des workflows publics
 

@@ -14,6 +14,7 @@ import { citations } from '../lib/commands/scenarios.mjs';
 import { collectPreuves, collectVideos } from '../lib/commands/videos.mjs';
 import { preuvesParScenario } from '../lib/commands/dossier.mjs';
 import { renderDemo, renderDossier } from '../lib/dossier.mjs';
+import { VIDEO, carton, encadre, scenariosDeLaSpec, verdict } from '../lib/narration.mjs';
 import { loadConfig, portes } from '../lib/config.mjs';
 import { ruleset, CONTROLES_REQUIS } from '../lib/commands/plateforme.mjs';
 
@@ -240,6 +241,23 @@ test('collectPreuves range aussi la capture de fin de chaque scénario', () => {
   ];
   const results = { suites: [{ specs: [{ title: '[rapport/afficher-le-total] affiche', tests: [{ status: 'unexpected', results: [{ status: 'failed', attachments: pieces }] }] }] }] };
   assert.deepEqual(collectPreuves(results).map((p) => p.file), ['ko__rapport__afficher-le-total.webm', 'ko__rapport__afficher-le-total.png']);
+});
+
+test('la vidéo de démo s’ouvre sur le scénario tel que la spec l’écrit, le changement en cours primant', () => {
+  const PRINCIPALE = `## Purpose\nRéserver.\n\n## Requirements\n\n### Requirement: Réserver\nTexte.\n\n#### Scenario: Réserver une salle libre\n- **GIVEN** une ancienne version\n- **WHEN** je réserve\n\n#### Scenario: Annuler une réservation\n- **GIVEN** une réservation\n- **WHEN** je l'annule\n- **THEN** la salle redevient libre\n`;
+  const root = projet({ 'openspec/specs/reservation/spec.md': PRINCIPALE, 'openspec/changes/x/specs/reservation/spec.md': DELTA });
+  const sc = scenariosDeLaSpec(root);
+  assert.deepEqual(sc.get('reservation/annuler-une-reservation').etapes, ['Étant donné une réservation', "Quand je l'annule", 'Alors la salle redevient libre']);
+  assert.deepEqual(sc.get('reservation/reserver-une-salle-libre').etapes, ['Quand je réserve la salle Atlas mardi de 10 h à 11 h', 'Alors ma réservation apparaît']);
+  assert.equal(sc.get('reservation/creneau-invalide').titre, 'Créneau invalide');
+  const c = carton({ id: 'a/b', titre: 'Titre <b>', etapes: ['Quand <x>'] });
+  assert.match(c, /Titre &lt;b&gt;/);
+  assert.match(c, /<li>Quand &lt;x&gt;<\/li>/);
+  assert.match(verdict(true), /Scénario vérifié/);
+  assert.match(verdict(false), /Scénario en échec/);
+  assert.match(encadre({ x: 10, y: 20, width: 100, height: 30 }), /left:4px;top:16px;width:112px;height:38px/);
+  assert.equal(VIDEO.mode, 'on');
+  assert.equal(VIDEO.show.test.level, 'step');
 });
 
 test('le dossier regroupe vidéo et capture par scénario, et les intègre quand la plateforme le permet', () => {
