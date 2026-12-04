@@ -1,6 +1,6 @@
 {
   "name": "forge-kit",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Kit portable pour construire du logiciel avec des agents de code, piloté par la spec et les preuves",
   "license": "Apache-2.0",
   "type": "module",
