@@ -121,6 +121,9 @@ jobs:
           path: coverage
       - name: Qualité (couverture du code modifié, duplication)
         run: node .forge-kit/bin/forge.mjs qualite
+      - name: Design (couleurs, polices et espacements par les tokens)
+        if: always()
+        run: node .forge-kit/bin/forge.mjs tokens
 
   codeql:
     runs-on: ubuntu-latest
